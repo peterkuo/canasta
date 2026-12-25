@@ -1,0 +1,23 @@
+{
+  "name": "Canasta Classic",
+  "short_name": "Canasta",
+  "description": "Classic 108-card 2v2 partnership & 2-player Canasta featuring natural/mixed Canastas, red-3 bonuses, black-3 freeze defense, discard pile pickups, Lv.1–6 AI, card tracker, 10 puzzles, zero-trust Mental Poker P2P, and offline HTML.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f1e8",
+  "theme_color": "#38574a",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "./icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
