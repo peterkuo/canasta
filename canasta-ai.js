@@ -570,7 +570,7 @@
     const test = Core.cloneState({
       rules: vis.rules, seed: 1, round: vis.round, dealer: vis.dealer, turn: seat, phase: 'meld',
       stock: [], discardPile: vis.discardPile, pileFrozenByWild: vis.pileFrozenByWild,
-      hands: Array.from({ length: n }, (_, i) => i === seat ? hand.slice() : [0]),
+      hands: Array.from({ length: n }, (_, i) => i === seat ? hand.slice() : []),
       red3s: vis.red3s, melds: vis.melds, teamHasMelded: vis.teamHasMelded,
       teamHadMeldBeforeTurn: vis.teamHadMeldBeforeTurn,
       initialMatchScores: vis.initialMatchScores, matchScores: vis.matchScores,

@@ -70,3 +70,24 @@ node tools/test-e2e-edge.mjs
 - **P1 — 階段感知操作列與手機瘦身**：`renderActionButtons()` 依 `draw`/`meld` 階段動態顯隱非當前按鈕，`handLen === 1 && !hasC` 時停用棄牌並以「留牌過」為主按鈕；統一低彩無印按鈕語彙、移除 JS 動態 emoji；手機開 `◎ 評估` 維持於牌桌顯示 `#mobileEvalBar`；語言與外觀統一收進「？」設定區，手機 `.topbar` 縮回單列。
 - **P2 — 新摸牌高亮與桌機快捷鍵**：於 `renderHand()` 標記 `state.lastDrawCards`（`.card-btn.just-drawn` 含紅 3 補牌）；新增桌機鍵盤快捷鍵（`Space`/`D` 摸牌、`Enter` 棄牌／攤牌、`Esc` 清選牌、`Ctrl/Cmd+Z` 悔棋）；將 `SRA 257-bit`／`EV` 改為白話「公平驗牌／分差」。
 - **驗證結果（v002）**：`verify.mjs` 16/16 PASS、`stability-lint` 0 error/0 warn、`test-e2e-edge.mjs` PASS（含 P2P 客端出牌同步）、`test-properties.mjs` PASS、`test-crypto-p2p.mjs` PASS、`stability-smoke` 5/5 PASS。
+
+## 七點式靜態審查與千局無頭壓測紀錄（2026-12-26 · qa-state）
+- **修復摘要（8 項，採最小局部 Diff）**：
+  1. `canasta-core.js`：新增統一 `applyAction`（`reqId` 冪等、`seq` 亂序丟棄、`controllerEpoch` 版本檢查與 `Number.isInteger(seat)` 驗權皆置於 `phase === 'over'` 之前）與 `sanitizeStateForPlayer(state, seat)`；`cloneState`/初始建局保存 `seq`/`controllerEpoch`/`processedReqIds`（上限 64）；`createGame` 修正負數／NaN `dealer` 正規化。
+  2. `canasta-ai.js`：`findImmediateGoOut` 測試複本移除 `[0]` 假牌佔位改用 `[]`。
+  3. `app.js`（`activeViewerSeat`）：補 `!state` 防護。
+  4. `app.js`（P2P 驗權）：`action` 與 `mp_key_handover` 必檢 `Number.isInteger(senderSeat) && senderSeat === targetSeat`，阻斷 `undefined === undefined` 穿透與觀戰／他席偽造交棒 AI。
+  5. `app.js`（`onPeerJoin`）：空席搜尋限縮於 `1 <= i < n`（修 2P 越界指派 seat 2/3）、重連複用原席並清除舊逾時計時器、滿房明確回 `_rejected`；並補 `renderAll()` 與 `scheduleAiIfNeeded()` 修正房主介面殘留與他席 AI 計時器被誤作廢。
+  6. `app.js`（集中式 `cleanup()` 與 `Map` 斷線計時器）：改以 `p2pDisconnectTimers = new Map()` 追蹤每名連線玩家；離房／切模式／載入殘局／`beforeunload` 統一清計時器並重置 `isSpectator=false`、`mySeat=0`、`seatTypes[0]='human'`、`remote -> 'ai'`；斷線逾時改為交棒 AI（不再覆寫 `state.stock = []` 強制結束整局）。
+  7. `app.js`（`seq`／`controllerEpoch` 同步與 `applyRemoteStateSync`）：新增 `p2pSyncedRound`/`p2pSyncedSeq` 丟棄亂序重複包、Undo/Redo 保留遞增 `seq`/`controllerEpoch`、客端出牌附 `reqId`/`seq`、房主 `broadcastStateSync` 改走 `Core.sanitizeStateForPlayer(state, -1)`、`applyRemoteStateSync` 深拷貝 `melds` 並於新局／非終局重置 `scoreCommittedForRound` 與隱藏 `#roundResult`、房主新局／下一局改走 `startP2PRound` 維持公平驗牌。
+  8. `tools/test-e2e-edge.mjs`：雙分頁 P2P 等待改為同步輪詢房主或客端 `drawStockBtn` 就緒，消除 AI 剛補完前手時房主固定 1.5s 等待逾時之波動。
+- **驗證結果**：
+  - `node tools/state-test.mjs`：`PASS: [canasta] 1000 games, 0 errors`（含 10% 重複 `reqId`、10% 舊 `seq`、5% `controllerEpoch` 切換、每 5 步 JSON 往返與資訊隔離、108 張守恆、每 100 局記憶體檢查、10 題殘局、終局前冪等與 Undo `seq` 單調遞增）
+  - `node tools/offline.mjs`：重建成功
+  - `node --test tools/verify.mjs`：16/16 PASS
+  - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs C:\projects\webApp\canasta`：`PASS stability-lint canasta: 0 error(s), 0 warn(s)`
+  - `node tools/test-properties.mjs`：`PASS properties: 60 games, 5302 moves, 10 puzzles unique-108, 25 records roundtrip, sight-isolation OK`
+  - `node tools/test-differential.mjs`：`PASS differential: 2714 checks, 80 full rounds`
+  - `node tools/test-crypto-p2p.mjs`：`PASS crypto-p2p: 4p-108=1053ms, 2p-108=OK, tamper-reject=5/5, handover=OK, prefix=taione-can-`
+  - `node tools/test-e2e-edge.mjs`：`PASS e2e-edge: desk=0px, mob=0px (de/ar RTL=0px), 4-tab=OK, QR=180x180, P2P=24SQ, offline=OK, 0 errors`
+- **[KNOWN_BUGS_CANDIDATE]** `[控制權版本號遞增凍結他席 AI] 玩家入離房遞增全域 controllerEpoch 時，會連帶作廢當前行動中其他 AI 席位的 setTimeout 回呼且若未同步遞增 seq、呼叫 renderAll() 與 scheduleAiIfNeeded()，將造成全桌卡死在 thinking… 與房主介面席位標籤脫鉤 -> 每次變更 seatTypes 或全域 controllerEpoch 後必同步遞增 seq、重繪介面並呼叫 scheduleAiIfNeeded() 重排仍屬 AI 之當前回合。`

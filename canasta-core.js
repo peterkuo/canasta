@@ -264,7 +264,10 @@
       puzzleId: s.puzzleId || null,
       p2pVerified: s.p2pVerified || false,
       lastDrawCards: s.lastDrawCards ? s.lastDrawCards.slice() : [],
-      lastDrawRed3s: s.lastDrawRed3s ? s.lastDrawRed3s.slice() : []
+      lastDrawRed3s: s.lastDrawRed3s ? s.lastDrawRed3s.slice() : [],
+      seq: Number.isInteger(s.seq) ? s.seq : 0,
+      controllerEpoch: Number.isInteger(s.controllerEpoch) ? s.controllerEpoch : 0,
+      processedReqIds: Array.isArray(s.processedReqIds) ? s.processedReqIds.slice() : []
     };
   }
 
@@ -343,7 +346,8 @@
     const rules = normalizeRules(o.rules);
     const n = rules.playerCount;
     const seed = o.seed != null ? (Number(o.seed) >>> 0) : ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
-    const dealer = o.dealer != null ? (o.dealer % n) : 0;
+    const rawDealer = o.dealer != null ? Number(o.dealer) : 0;
+    const dealer = Number.isFinite(rawDealer) ? (((Math.trunc(rawDealer) % n) + n) % n) : 0;
     const round = o.round != null ? Number(o.round) : 1;
     const initScores = Array.isArray(o.matchScores) && o.matchScores.length >= 2
       ? [negZero(Number(o.matchScores[0]) || 0), negZero(Number(o.matchScores[1]) || 0)]
@@ -399,7 +403,10 @@
       puzzleId: null,
       p2pVerified: Boolean(o.p2pVerified),
       lastDrawCards: [],
-      lastDrawRed3s: []
+      lastDrawRed3s: [],
+      seq: 0,
+      controllerEpoch: 0,
+      processedReqIds: []
     };
 
     // Auto-lay red 3s with replacement in turn order
@@ -432,7 +439,8 @@
     const rules = normalizeRules(o.rules);
     const n = rules.playerCount;
     const initScores = Array.isArray(o.matchScores) ? [negZero(Number(o.matchScores[0]) || 0), negZero(Number(o.matchScores[1]) || 0)] : [0, 0];
-    const dealer = o.dealer != null ? (o.dealer % n) : 0;
+    const rawDealer = o.dealer != null ? Number(o.dealer) : 0;
+    const dealer = Number.isFinite(rawDealer) ? (((Math.trunc(rawDealer) % n) + n) % n) : 0;
     const firstTurn = (dealer + 1) % n;
     const state = {
       rules,
@@ -462,7 +470,10 @@
       puzzleId: null,
       p2pVerified: Boolean(o.p2pVerified),
       lastDrawCards: [],
-      lastDrawRed3s: []
+      lastDrawRed3s: [],
+      seq: 0,
+      controllerEpoch: 0,
+      processedReqIds: []
     };
     return state;
   }
@@ -1248,6 +1259,72 @@
     return { ok: true };
   }
 
+  // Unified action dispatcher: checks reqId idempotency, stale seq & controllerEpoch
+  // strictly BEFORE checking phase === 'over' (prevents late-retry/replay errors).
+  function applyAction(state, action) {
+    if (!state || !action || typeof action !== 'object') {
+      return { ok: false, reason: 'invalid_action' };
+    }
+    if (!Array.isArray(state.processedReqIds)) state.processedReqIds = [];
+    if (!Number.isInteger(state.seq)) state.seq = 0;
+    if (!Number.isInteger(state.controllerEpoch)) state.controllerEpoch = 0;
+
+    const reqId = (typeof action.reqId === 'string' && action.reqId.length > 0) ? action.reqId : null;
+    if (reqId && state.processedReqIds.includes(reqId)) {
+      return { ok: false, reason: 'duplicate_req', ignored: true };
+    }
+    if (Number.isInteger(action.seq) && action.seq < state.seq) {
+      return { ok: false, reason: 'stale_seq', ignored: true };
+    }
+    if (Number.isInteger(action.controllerEpoch) && action.controllerEpoch !== state.controllerEpoch) {
+      return { ok: false, reason: 'stale_epoch', ignored: true };
+    }
+    if (state.phase === 'over') {
+      return { ok: false, reason: 'game_over' };
+    }
+    const n = state.rules.playerCount;
+    if (!Number.isInteger(action.seat) || action.seat < 0 || action.seat >= n) {
+      return { ok: false, reason: 'invalid_seat' };
+    }
+
+    let res = { ok: false, reason: 'unknown_action' };
+    if (action.type === 'drawStock') {
+      res = applyDrawStock(state, action.seat);
+    } else if (action.type === 'takeDiscard') {
+      res = applyTakeDiscard(state, action.seat, action.pairCards || [], action.extraGroups || []);
+    } else if (action.type === 'meld') {
+      res = applyMeld(state, action.seat, action.cards || []);
+    } else if (action.type === 'layoff') {
+      res = applyLayoff(state, action.seat, action.rank, action.cards || []);
+    } else if (action.type === 'meldBatch') {
+      res = applyMeldBatch(state, action.seat, action.newGroups || [], action.layoffs || []);
+    } else if (action.type === 'discard') {
+      res = applyDiscard(state, action.seat, action.card);
+    } else if (action.type === 'passHold') {
+      res = applyPassNoDiscard(state, action.seat);
+    } else if (action.type === 'endExhausted') {
+      res = applyEndExhausted(state, action.seat);
+    }
+
+    if (res && res.ok) {
+      state.seq += 1;
+      if (reqId) {
+        state.processedReqIds.push(reqId);
+        if (state.processedReqIds.length > 64) state.processedReqIds.shift();
+      }
+    }
+    return res;
+  }
+
+  // Strictly isolated state snapshot for a specific player (or -1 for spectator / public sync).
+  function sanitizeStateForPlayer(state, playerSeat) {
+    const target = Number.isInteger(playerSeat) ? playerSeat : -1;
+    const vis = visibleState(state, target);
+    vis.seq = Number.isInteger(state.seq) ? state.seq : 0;
+    vis.controllerEpoch = Number.isInteger(state.controllerEpoch) ? state.controllerEpoch : 0;
+    return vis;
+  }
+
   // Strictly isolated visibleState for AI & Evaluation (never leaks opponent hands or stock order!)
   function visibleState(state, seat) {
     const n = state.rules.playerCount;
@@ -1497,7 +1574,10 @@
       puzzleId: spec.id,
       p2pVerified: false,
       lastDrawCards: [],
-      lastDrawRed3s: []
+      lastDrawRed3s: [],
+      seq: 0,
+      controllerEpoch: 0,
+      processedReqIds: []
     };
   }
 
@@ -1810,6 +1890,8 @@
     applyDiscard,
     applyPassNoDiscard,
     applyEndExhausted,
+    applyAction,
+    sanitizeStateForPlayer,
     visibleState,
     handCountOf,
     computeCardTracker,

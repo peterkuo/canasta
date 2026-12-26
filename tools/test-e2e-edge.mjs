@@ -263,11 +263,19 @@ try {
     }
     return false;
   };
-  if (await waitTurn(host, 'drawStockBtn', 5)) {
-    await host.eval('document.getElementById("drawStockBtn").click()');
-    await wait(250);
-    await host.eval('(() => { document.querySelector("#playerHand .card-btn").click(); document.getElementById("discardBtn").click(); })()');
-    await wait(350);
+  // Wait until either Host (seat 0) or Guest (seat 1) has drawStockBtn active; if Host is up, play Host turn first.
+  for (let i = 0; i < 25; i++) {
+    const hReady = await host.eval('(() => { const b = document.getElementById("drawStockBtn"); return b && !b.hidden && !b.disabled; })()');
+    if (hReady) {
+      await host.eval('document.getElementById("drawStockBtn").click()');
+      await wait(250);
+      await host.eval('(() => { document.querySelector("#playerHand .card-btn").click(); document.getElementById("discardBtn").click(); })()');
+      await wait(350);
+      break;
+    }
+    const gReady = await guest.eval('(() => { const b = document.getElementById("drawStockBtn"); return b && !b.hidden && !b.disabled; })()');
+    if (gReady) break;
+    await wait(300);
   }
   const guestTurnReady = await waitTurn(guest, 'drawStockBtn', 25);
   assert.equal(guestTurnReady, true, 'Guest never became active draw turn in P2P');
