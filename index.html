@@ -71,7 +71,7 @@
           <div class="table-center">
             <div class="center-top-row">
               <div id="turnBanner" class="turn-banner" role="status" aria-live="polite">Your turn</div>
-              <div id="mobileEvalBar" class="mobile-eval-bar" hidden></div>
+              <button id="mobileEvalBar" type="button" class="mobile-eval-bar" hidden></button>
             </div>
 
             <div class="draw-arena">
@@ -106,7 +106,7 @@
             <div class="teams-meld-grid">
               <div class="team-meld-box ours">
                 <div class="team-meld-head">
-                  <span class="team-badge ns" data-text="teamNS">Team NS (Us)</span>
+                  <span id="teamBadgeNS" class="team-badge ns" data-text="teamNS">Team NS (You)</span>
                   <span id="openMinNS" class="open-min-pill" dir="ltr"></span>
                   <span id="red3NS" class="red3-pill" dir="ltr"></span>
                 </div>
@@ -114,7 +114,7 @@
               </div>
               <div class="team-meld-box theirs">
                 <div class="team-meld-head">
-                  <span class="team-badge ew" data-text="teamEW">Team EW</span>
+                  <span id="teamBadgeEW" class="team-badge ew" data-text="teamEW">Team EW</span>
                   <span id="openMinEW" class="open-min-pill" dir="ltr"></span>
                   <span id="red3EW" class="red3-pill" dir="ltr"></span>
                 </div>
@@ -171,6 +171,7 @@
           <!-- End-of-Round Showdown Overlay -->
           <div id="roundResult" class="round-result" hidden>
             <div class="result-card">
+              <button id="resultCloseBtn" type="button" class="icon-btn result-close-btn" aria-label="Close" title="Close">×</button>
               <h2 id="resultHeadline" class="result-title">Round Complete</h2>
               <p id="resultSub" class="result-sub"></p>
               <div id="resultCrypto" class="result-crypto" hidden></div>
@@ -253,7 +254,7 @@
         <section class="side-card panel-eval" aria-label="Evaluation">
           <div class="card-head">
             <h2 data-text="evalTitle">◎ Evaluation</h2>
-            <span id="evalStatusTag" class="status-pill">Off</span>
+            <button id="evalStatusTag" type="button" class="status-pill status-pill-btn" aria-pressed="false">Off</button>
           </div>
           <div id="evalBody" class="eval-body">
             <p class="eval-empty" data-text="evalPrompt">Enable “◎ Eval” to compare taking the discard pile vs drawing, protect pure Natural Canastas (+500), plan initial melds, and freeze big piles with Black 3s without peeking.</p>

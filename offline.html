@@ -287,10 +287,13 @@ html[data-felt="linen"] .turn-banner { background: rgba(44, 42, 38, 0.12); color
   font-size: 0.74rem;
   font-weight: 600;
   padding: 3px 9px;
+  min-height: 28px;
   border-radius: 8px;
   background: rgba(240, 201, 101, 0.22);
   border: 1px solid rgba(240, 201, 101, 0.45);
+  color: inherit;
   cursor: pointer;
+  text-align: start;
 }
 
 .draw-arena {
@@ -320,6 +323,7 @@ html[data-felt="linen"] .draw-arena { background: rgba(44, 42, 38, 0.06); }
 }
 .stock-slot:hover:not(:disabled) { border-color: #f0c965; background: rgba(255, 255, 255, 0.14); }
 .stock-slot:disabled { opacity: 0.55; cursor: not-allowed; }
+.stock-slot > * { pointer-events: none; }
 .slot-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.03em; opacity: 0.9; text-transform: uppercase; }
 .stock-card-wrap {
   position: relative;
@@ -591,7 +595,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
   position: relative;
 }
 .card-btn:first-child { margin-left: 0; }
-.card-btn .pcard-svg { width: 100%; height: 100%; display: block; border-radius: 7px; }
+.card-btn .pcard-svg { width: 100%; height: 100%; display: block; border-radius: 7px; pointer-events: none; }
 .card-btn.selected { transform: translateY(-10px); z-index: 5; }
 .card-btn.hinted { transform: translateY(-5px); z-index: 4; }
 .card-btn.staged { opacity: 0.45; transform: translateY(-4px); }
@@ -857,6 +861,27 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
   border-radius: 999px;
   background: var(--surface-alt);
 }
+.status-pill-btn {
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  padding: 3px 10px;
+  min-height: 28px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.status-pill-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.status-pill-btn.on {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+  color: #fbf9f4;
+}
+.status-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .eval-body { display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem; }
 .eval-empty { margin: 0; color: var(--ink-soft); }
 .eval-win-bar {
@@ -901,6 +926,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
   z-index: 20;
 }
 .result-card {
+  position: relative;
   background: var(--surface);
   color: var(--ink);
   border-radius: 16px;
@@ -913,7 +939,17 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
   max-height: 90%;
   overflow-y: auto;
 }
-.result-title { margin: 0; font-size: 1.25rem; }
+.result-close-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  font-size: 1.05rem;
+}
+.result-title { margin: 0; font-size: 1.25rem; padding-inline-end: 36px; }
 .result-sub { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
 .result-crypto { font-size: 0.78rem; padding: 5px 9px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
 .result-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -1179,6 +1215,122 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
   .tab-btn.active { background: var(--accent); color: #fff; }
 }
 
+/* Desktop >= 960px: Left 100% full-height felt table, topbar tucked cleanly at top of right sidebar */
+@media (min-width: 960px) {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+  .app-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(312px, 344px);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 10px;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) 10px 10px;
+  }
+  .workspace { display: contents; }
+  .pane-table {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .table-felt {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
+    padding: 12px 16px 14px;
+    gap: 10px;
+  }
+  .table-center {
+    flex: 1;
+    justify-content: center;
+    gap: 12px;
+  }
+  .draw-arena {
+    padding: 12px 16px;
+    gap: 16px;
+  }
+  .stock-slot {
+    min-width: clamp(86px, 7.6vw, 118px);
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .stock-card-wrap {
+    width: clamp(60px, 5.4vw, 86px);
+    height: auto;
+    aspect-ratio: 70 / 100;
+  }
+  .discard-row { gap: 14px; }
+  .discard-top-box {
+    width: clamp(68px, 6.2vw, 94px);
+    height: auto;
+    aspect-ratio: 70 / 100;
+  }
+  .discard-top-box .pcard-svg {
+    width: 100%;
+    height: 100%;
+  }
+  .teams-meld-grid { gap: 10px; }
+  .team-meld-box {
+    min-height: 108px;
+    padding: 8px 10px;
+  }
+  .player-hand {
+    min-height: 118px;
+    padding: 12px 8px 6px;
+  }
+  .card-btn {
+    width: clamp(58px, 6vw, 90px);
+    height: auto;
+    aspect-ratio: 70 / 100;
+    margin-left: clamp(-22px, -1.6vw, -13px);
+  }
+  .topbar {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 2px 2px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .top-controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .level-select { flex: 1 1 auto; }
+  .pane-side {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    padding-top: 8px;
+    overflow: hidden;
+  }
+  .panel-tracker,
+  .panel-record,
+  .panel-eval {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .move-log {
+    max-height: none;
+    flex: 1;
+    min-height: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
@@ -1226,7 +1378,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
           <div class="table-center">
             <div class="center-top-row">
               <div id="turnBanner" class="turn-banner" role="status" aria-live="polite">Your turn</div>
-              <div id="mobileEvalBar" class="mobile-eval-bar" hidden></div>
+              <button id="mobileEvalBar" type="button" class="mobile-eval-bar" hidden></button>
             </div>
 
             <div class="draw-arena">
@@ -1261,7 +1413,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
             <div class="teams-meld-grid">
               <div class="team-meld-box ours">
                 <div class="team-meld-head">
-                  <span class="team-badge ns" data-text="teamNS">Team NS (Us)</span>
+                  <span id="teamBadgeNS" class="team-badge ns" data-text="teamNS">Team NS (You)</span>
                   <span id="openMinNS" class="open-min-pill" dir="ltr"></span>
                   <span id="red3NS" class="red3-pill" dir="ltr"></span>
                 </div>
@@ -1269,7 +1421,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
               </div>
               <div class="team-meld-box theirs">
                 <div class="team-meld-head">
-                  <span class="team-badge ew" data-text="teamEW">Team EW</span>
+                  <span id="teamBadgeEW" class="team-badge ew" data-text="teamEW">Team EW</span>
                   <span id="openMinEW" class="open-min-pill" dir="ltr"></span>
                   <span id="red3EW" class="red3-pill" dir="ltr"></span>
                 </div>
@@ -1326,6 +1478,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
           <!-- End-of-Round Showdown Overlay -->
           <div id="roundResult" class="round-result" hidden>
             <div class="result-card">
+              <button id="resultCloseBtn" type="button" class="icon-btn result-close-btn" aria-label="Close" title="Close">×</button>
               <h2 id="resultHeadline" class="result-title">Round Complete</h2>
               <p id="resultSub" class="result-sub"></p>
               <div id="resultCrypto" class="result-crypto" hidden></div>
@@ -1408,7 +1561,7 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
         <section class="side-card panel-eval" aria-label="Evaluation">
           <div class="card-head">
             <h2 data-text="evalTitle">◎ Evaluation</h2>
-            <span id="evalStatusTag" class="status-pill">Off</span>
+            <button id="evalStatusTag" type="button" class="status-pill status-pill-btn" aria-pressed="false">Off</button>
           </div>
           <div id="evalBody" class="eval-body">
             <p class="eval-empty" data-text="evalPrompt">Enable “◎ Eval” to compare taking the discard pile vs drawing, protect pure Natural Canastas (+500), plan initial melds, and freeze big piles with Black 3s without peeking.</p>
@@ -1689,8 +1842,19 @@ const RELEASE = 'v002';
     stockLabel: 'Stock',
     discardPileLabel: 'Discard Pile',
     takeDiscardBtn: 'Take Pile',
-    teamNS: 'Team NS (Us)',
+    seatSouth: 'South',
+    seatEast: 'East',
+    seatNorth: 'North',
+    seatWest: 'West',
+    roleYou: 'You',
+    rolePartner: 'Partner',
+    teamNSBase: 'Team NS',
+    teamEWBase: 'Team EW',
+    teamNS: 'Team NS (You)',
     teamEW: 'Team EW',
+    close: 'Close',
+    evalOnLabel: 'On',
+    evalOffLabel: 'Off',
     drawBtn: 'Draw',
     meldBtn: 'Meld',
     stageOpenBtn: '+ Open Group',
@@ -1856,8 +2020,19 @@ const RELEASE = 'v002';
     stockLabel: '牌庫',
     discardPileLabel: '棄牌堆',
     takeDiscardBtn: '撿整堆',
-    teamNS: '我們隊 (NS)',
-    teamEW: '敵隊 (EW)',
+    seatSouth: '南家',
+    seatEast: '東家',
+    seatNorth: '北家',
+    seatWest: '西家',
+    roleYou: '你',
+    rolePartner: '搭檔',
+    teamNSBase: '南北隊 NS',
+    teamEWBase: '東西隊 EW',
+    teamNS: '南北隊 NS（你）',
+    teamEW: '東西隊 EW',
+    close: '關閉',
+    evalOnLabel: '開啟',
+    evalOffLabel: '關閉',
     drawBtn: '摸牌',
     meldBtn: '攤牌',
     stageOpenBtn: '+破冰組',
@@ -2022,8 +2197,19 @@ const RELEASE = 'v002';
     stockLabel: '牌库',
     discardPileLabel: '弃牌堆',
     takeDiscardBtn: '捡整堆',
-    teamNS: '我队 (NS)',
-    teamEW: '敌队 (EW)',
+    seatSouth: '南家',
+    seatEast: '东家',
+    seatNorth: '北家',
+    seatWest: '西家',
+    roleYou: '你',
+    rolePartner: '搭档',
+    teamNSBase: '南北队 NS',
+    teamEWBase: '东西队 EW',
+    teamNS: '南北队 NS（你）',
+    teamEW: '东西队 EW',
+    close: '关闭',
+    evalOnLabel: '开启',
+    evalOffLabel: '关闭',
     drawBtn: '摸牌',
     meldBtn: '摊牌',
     stageOpenBtn: '+破冰组',
@@ -2101,7 +2287,10 @@ const RELEASE = 'v002';
     'zh-CN': zhCN,
     ja: pack({
       appTitle: 'カナスタ', autoLang: '自動検出', modeSolo: 'AI対戦', modeLocal: 'パス＆プレイ', modeP2P: 'オンラインP2P',
-      stockLabel: '山札', discardPileLabel: '捨札山', takeDiscardBtn: '山を取る', teamNS: '味方 (NS)', teamEW: '相手 (EW)',
+      stockLabel: '山札', discardPileLabel: '捨札山', takeDiscardBtn: '山を取る',
+      seatSouth: '南家', seatEast: '東家', seatNorth: '北家', seatWest: '西家', roleYou: 'あなた', rolePartner: 'パートナー',
+      teamNSBase: '南北チーム NS', teamEWBase: '東西チーム EW', teamNS: '南北チーム NS（あなた）', teamEW: '東西チーム EW',
+      close: '閉じる', evalOnLabel: 'オン', evalOffLabel: 'オフ',
       drawBtn: '引く', meldBtn: '出す', layoffBtn: '付け足す', discardBtn: '捨てる', undo: '↶ 待った', forward: '↷ 進む',
       evalBtn: '◎ 評価', newRound: '↺ 新局', modeMenu: '☰ モード', tabTable: '卓', tabTracker: '記牌', tabRecord: '記録', tabEval: '評価',
       scoreboard: 'スコア', help: 'ヘルプ', share: '共有',
@@ -2113,7 +2302,10 @@ const RELEASE = 'v002';
     }),
     ko: pack({
       appTitle: '카나스타', autoLang: '자동 감지', modeSolo: 'AI 대전', modeLocal: '패스 앤 플레이', modeP2P: '온라인 P2P',
-      stockLabel: '더미', discardPileLabel: '버림패 더미', takeDiscardBtn: '더미 가져오기', teamNS: '우리 팀 (NS)', teamEW: '상대 팀 (EW)',
+      stockLabel: '더미', discardPileLabel: '버림패 더미', takeDiscardBtn: '더미 가져오기',
+      seatSouth: '남', seatEast: '동', seatNorth: '북', seatWest: '서', roleYou: '나', rolePartner: '파트너',
+      teamNSBase: 'NS 팀', teamEWBase: 'EW 팀', teamNS: 'NS 팀 (나)', teamEW: 'EW 팀',
+      close: '닫기', evalOnLabel: '켜짐', evalOffLabel: '꺼짐',
       drawBtn: '뽑기', meldBtn: '내려놓기', layoffBtn: '붙이기', discardBtn: '버리기', undo: '↶ 무르기', forward: '↷ 앞으로',
       evalBtn: '◎ 평가', newRound: '↺ 새판', modeMenu: '☰ 모드', tabTable: '테이블', tabTracker: '카드추적', tabRecord: '기록', tabEval: '평가',
       scoreboard: '점수판', help: '도움말', share: '공유',
@@ -2126,6 +2318,9 @@ const RELEASE = 'v002';
     es: pack({
       appTitle: 'Canasta Clásica', autoLang: 'Auto', modeSolo: 'Solo vs IA', modeLocal: 'Pasar y jugar',
       stockLabel: 'Mazo', discardPileLabel: 'Descarte', takeDiscardBtn: 'Tomar pozo', drawBtn: 'Robar', meldBtn: 'Bajar',
+      seatSouth: 'Sur', seatEast: 'Este', seatNorth: 'Norte', seatWest: 'Oeste', roleYou: 'Tú', rolePartner: 'Pareja',
+      teamNSBase: 'Equipo NS', teamEWBase: 'Equipo EO', teamNS: 'Equipo NS (Tú)', teamEW: 'Equipo EO',
+      close: 'Cerrar', evalOnLabel: 'Sí', evalOffLabel: 'No',
       layoffBtn: 'Agregar', discardBtn: 'Descartar', undo: '↶ Deshacer', forward: '↷ Avanzar', evalBtn: '◎ Eval',
       newRound: '↺ Nueva', modeMenu: '☰ Modo', tabTable: 'Mesa', tabTracker: 'Conteo', tabRecord: 'Registro', tabEval: 'Eval',
       help: 'Ayuda', share: 'Compartir', checkUpdate: 'Buscar e instalar actualizaciones',
@@ -2137,6 +2332,9 @@ const RELEASE = 'v002';
     pt: pack({
       appTitle: 'Canasta Clássica', autoLang: 'Auto', modeSolo: 'Solo vs IA', modeLocal: 'Passar e jogar',
       stockLabel: 'Monte', discardPileLabel: 'Lixo', takeDiscardBtn: 'Pegar lixo', drawBtn: 'Comprar', meldBtn: 'Baixar',
+      seatSouth: 'Sul', seatEast: 'Leste', seatNorth: 'Norte', seatWest: 'Oeste', roleYou: 'Você', rolePartner: 'Parceiro',
+      teamNSBase: 'Dupla NS', teamEWBase: 'Dupla LO', teamNS: 'Dupla NS (Você)', teamEW: 'Dupla LO',
+      close: 'Fechar', evalOnLabel: 'Lig.', evalOffLabel: 'Desl.',
       layoffBtn: 'Adicionar', discardBtn: 'Descartar', undo: '↶ Desfazer', forward: '↷ Avançar', evalBtn: '◎ Aval',
       newRound: '↺ Nova', modeMenu: '☰ Modo', tabTable: 'Mesa', tabTracker: 'Rastrear', tabRecord: 'Registro', tabEval: 'Aval',
       help: 'Ajuda', share: 'Compartilhar', checkUpdate: 'Verificar e instalar atualizações',
@@ -2148,6 +2346,9 @@ const RELEASE = 'v002';
     fr: pack({
       appTitle: 'Canasta Classique', autoLang: 'Auto', modeSolo: 'Solo vs IA', modeLocal: 'Passer et jouer',
       stockLabel: 'Pioche', discardPileLabel: 'Défausse', takeDiscardBtn: 'Prendre le talon', drawBtn: 'Piocher', meldBtn: 'Poser',
+      seatSouth: 'Sud', seatEast: 'Est', seatNorth: 'Nord', seatWest: 'Ouest', roleYou: 'Vous', rolePartner: 'Partenaire',
+      teamNSBase: 'Équipe NS', teamEWBase: 'Équipe EO', teamNS: 'Équipe NS (Vous)', teamEW: 'Équipe EO',
+      close: 'Fermer', evalOnLabel: 'Actif', evalOffLabel: 'Arrêt',
       layoffBtn: 'Compléter', discardBtn: 'Jeter', undo: '↶ Annuler', forward: '↷ Avancer', evalBtn: '◎ Éval',
       newRound: '↺ Nouvelle', modeMenu: '☰ Mode', tabTable: 'Table', tabTracker: 'Suivi', tabRecord: 'Journal', tabEval: 'Éval',
       help: 'Aide', share: 'Partager', checkUpdate: 'Vérifier et installer',
@@ -2159,6 +2360,9 @@ const RELEASE = 'v002';
     de: pack({
       appTitle: 'Canasta Klassik', autoLang: 'Automatisch', modeSolo: 'Solo gg. KI', modeLocal: 'Weitergabe',
       stockLabel: 'Stapel', discardPileLabel: 'Ablagestapel', takeDiscardBtn: 'Nehmen', drawBtn: 'Ziehen', meldBtn: 'Auslegen',
+      seatSouth: 'Süd', seatEast: 'Ost', seatNorth: 'Nord', seatWest: 'West', roleYou: 'Du', rolePartner: 'Partner',
+      teamNSBase: 'Team NS', teamEWBase: 'Team OW', teamNS: 'Team NS (Du)', teamEW: 'Team OW',
+      close: 'Schließen', evalOnLabel: 'Ein', evalOffLabel: 'Aus',
       layoffBtn: 'Anlegen', discardBtn: 'Abwerfen', undo: '↶ Zurück', forward: '↷ Vor', evalBtn: '◎ Bew.',
       newRound: '↺ Neu', modeMenu: '☰ Modus', tabTable: 'Tisch', tabTracker: 'Zähler', tabRecord: 'Verlauf', tabEval: 'Bew.',
       help: 'Hilfe', share: 'Teilen', checkUpdate: 'Nach Updates suchen und installieren',
@@ -2170,6 +2374,9 @@ const RELEASE = 'v002';
     it: pack({
       appTitle: 'Canasta Classica', autoLang: 'Auto', modeSolo: 'Solo vs IA', modeLocal: 'Passa e gioca',
       stockLabel: 'Mazzo', discardPileLabel: 'Scarti', takeDiscardBtn: 'Prendi pozzo', drawBtn: 'Pesca', meldBtn: 'Cala',
+      seatSouth: 'Sud', seatEast: 'Est', seatNorth: 'Nord', seatWest: 'Ovest', roleYou: 'Tu', rolePartner: 'Compagno',
+      teamNSBase: 'Coppia NS', teamEWBase: 'Coppia EO', teamNS: 'Coppia NS (Tu)', teamEW: 'Coppia EO',
+      close: 'Chiudi', evalOnLabel: 'On', evalOffLabel: 'Off',
       layoffBtn: 'Aggiungi', discardBtn: 'Scarta', undo: '↶ Annulla', forward: '↷ Avanti', evalBtn: '◎ Val.',
       newRound: '↺ Nuova', modeMenu: '☰ Modo', tabTable: 'Tavolo', tabTracker: 'Conteggio', tabRecord: 'Storico', tabEval: 'Val.',
       help: 'Guida', share: 'Condividi', checkUpdate: 'Controlla e installa aggiornamenti',
@@ -2181,6 +2388,9 @@ const RELEASE = 'v002';
     ru: pack({
       appTitle: 'Канаста', autoLang: 'Авто', modeSolo: 'С ИИ', modeLocal: 'За одним экраном',
       stockLabel: 'Колода', discardPileLabel: 'Сброс', takeDiscardBtn: 'Взять сброс', drawBtn: 'Взять', meldBtn: 'Выложить',
+      seatSouth: 'Юг', seatEast: 'Восток', seatNorth: 'Север', seatWest: 'Запад', roleYou: 'Вы', rolePartner: 'Партнёр',
+      teamNSBase: 'Пара СЮ', teamEWBase: 'Пара ВЗ', teamNS: 'Пара СЮ (Вы)', teamEW: 'Пара ВЗ',
+      close: 'Закрыть', evalOnLabel: 'Вкл', evalOffLabel: 'Выкл',
       layoffBtn: 'Добавить', discardBtn: 'Сбросить', undo: '↶ Назад', forward: '↷ Вперёд', evalBtn: '◎ Оценка',
       newRound: '↺ Новая', modeMenu: '☰ Режим', tabTable: 'Стол', tabTracker: 'Учёт', tabRecord: 'История', tabEval: 'Оценка',
       help: 'Справка', share: 'Поделиться', checkUpdate: 'Проверить и установить обновления',
@@ -2192,6 +2402,9 @@ const RELEASE = 'v002';
     tr: pack({
       appTitle: 'Klasik Canasta', autoLang: 'Otomatik', modeSolo: 'Yapay Zekâ', modeLocal: 'Sırayla Oyna',
       stockLabel: 'Deste', discardPileLabel: 'Atılanlar', takeDiscardBtn: 'Yığını Al', drawBtn: 'Çek', meldBtn: 'Aç',
+      seatSouth: 'Güney', seatEast: 'Doğu', seatNorth: 'Kuzey', seatWest: 'Batı', roleYou: 'Sen', rolePartner: 'Eş',
+      teamNSBase: 'KG Takımı', teamEWBase: 'DB Takımı', teamNS: 'KG Takımı (Sen)', teamEW: 'DB Takımı',
+      close: 'Kapat', evalOnLabel: 'Açık', evalOffLabel: 'Kapalı',
       layoffBtn: 'Ekle', discardBtn: 'At', undo: '↶ Geri', forward: '↷ İleri', evalBtn: '◎ Değer.',
       newRound: '↺ Yeni', modeMenu: '☰ Mod', tabTable: 'Masa', tabTracker: 'Takip', tabRecord: 'Kayıt', tabEval: 'Değer.',
       help: 'Yardım', share: 'Paylaş', checkUpdate: 'Güncellemeleri kontrol et ve kur',
@@ -2203,6 +2416,9 @@ const RELEASE = 'v002';
     ar: pack({
       appTitle: 'كاناستا', autoLang: 'تلقائي', modeSolo: 'ضد الذكاء', modeLocal: 'تمرير الجهاز',
       stockLabel: 'السحب', discardPileLabel: 'الرمي', takeDiscardBtn: 'أخذ الكومة', drawBtn: 'اسحب', meldBtn: 'أنزل',
+      seatSouth: 'الجنوب', seatEast: 'الشرق', seatNorth: 'الشمال', seatWest: 'الغرب', roleYou: 'أنت', rolePartner: 'الشريك',
+      teamNSBase: 'فريق ش.ج', teamEWBase: 'فريق ش.غ', teamNS: 'فريق ش.ج (أنت)', teamEW: 'فريق ش.غ',
+      close: 'إغلاق', evalOnLabel: 'مفعّل', evalOffLabel: 'متوقف',
       layoffBtn: 'أضف', discardBtn: 'ارمِ', undo: '↶ تراجع', forward: '↷ للأمام', evalBtn: '◎ تقييم',
       newRound: '↺ جديد', modeMenu: '☰ الوضع', tabTable: 'الطاولة', tabTracker: 'التتبع', tabRecord: 'السجل', tabEval: 'تقييم',
       help: 'مساعدة', share: 'مشاركة', checkUpdate: 'تحقق من التحديثات وثبتها',
@@ -2214,6 +2430,9 @@ const RELEASE = 'v002';
     hi: pack({
       appTitle: 'कैनास्टा', autoLang: 'स्वतः', modeSolo: 'बनाम AI', modeLocal: 'पास और प्ले',
       stockLabel: 'डेक', discardPileLabel: 'डिस्कार्ड', takeDiscardBtn: 'ढेर लें', drawBtn: 'खींचें', meldBtn: 'मेलड',
+      seatSouth: 'दक्षिण', seatEast: 'पूर्व', seatNorth: 'उत्तर', seatWest: 'पश्चिम', roleYou: 'आप', rolePartner: 'साथी',
+      teamNSBase: 'NS टीम', teamEWBase: 'EW टीम', teamNS: 'NS टीम (आप)', teamEW: 'EW टीम',
+      close: 'बंद करें', evalOnLabel: 'चालू', evalOffLabel: 'बंद',
       layoffBtn: 'जोड़ें', discardBtn: 'फेंकें', undo: '↶ पूर्ववत', forward: '↷ आगे', evalBtn: '◎ मूल्यांकन',
       newRound: '↺ नया', modeMenu: '☰ मोड', tabTable: 'टेबल', tabTracker: 'ट्रैकर', tabRecord: 'रिकॉर्ड', tabEval: 'मूल्यांकन',
       help: 'सहायता', share: 'साझा करें', checkUpdate: 'अपडेट जांचें और इंस्टॉल करें',
@@ -2225,6 +2444,9 @@ const RELEASE = 'v002';
     bn: pack({
       appTitle: 'ক্যানাস্তা', autoLang: 'স্বয়ংক্রিয়', modeSolo: 'বনাম AI', modeLocal: 'পাস ও প্লে',
       stockLabel: 'ডেক', discardPileLabel: 'ডিসকার্ড', takeDiscardBtn: 'স্তূপ নিন', drawBtn: 'তুলুন', meldBtn: 'মেল্ড',
+      seatSouth: 'দক্ষিণ', seatEast: 'পূর্ব', seatNorth: 'উত্তর', seatWest: 'পশ্চিম', roleYou: 'আপনি', rolePartner: 'সঙ্গী',
+      teamNSBase: 'NS দল', teamEWBase: 'EW দল', teamNS: 'NS দল (আপনি)', teamEW: 'EW দল',
+      close: 'বন্ধ করুন', evalOnLabel: 'চালু', evalOffLabel: 'বন্ধ',
       layoffBtn: 'যোগ করুন', discardBtn: 'ফেলুন', undo: '↶ পূর্বাবস্থা', forward: '↷ সামনে', evalBtn: '◎ মূল্যায়ন',
       newRound: '↺ নতুন', modeMenu: '☰ মোড', tabTable: 'টেবিল', tabTracker: 'ট্র্যাকার', tabRecord: 'রেকর্ড', tabEval: 'মূল্যায়ন',
       help: 'সহায়তা', share: 'শেয়ার', checkUpdate: 'আপডেট যাচাই ও ইনস্টল করুন',
@@ -2236,6 +2458,9 @@ const RELEASE = 'v002';
     id: pack({
       appTitle: 'Canasta Klasik', autoLang: 'Otomatis', modeSolo: 'Solo vs AI', modeLocal: 'Oper Perangkat',
       stockLabel: 'Dek', discardPileLabel: 'Buangan', takeDiscardBtn: 'Ambil Tumpukan', drawBtn: 'Tarik', meldBtn: 'Turun',
+      seatSouth: 'Selatan', seatEast: 'Timur', seatNorth: 'Utara', seatWest: 'Barat', roleYou: 'Anda', rolePartner: 'Rekan',
+      teamNSBase: 'Tim NS', teamEWBase: 'Tim EW', teamNS: 'Tim NS (Anda)', teamEW: 'Tim EW',
+      close: 'Tutup', evalOnLabel: 'Aktif', evalOffLabel: 'Mati',
       layoffBtn: 'Tambah', discardBtn: 'Buang', undo: '↶ Urung', forward: '↷ Maju', evalBtn: '◎ Eval',
       newRound: '↺ Baru', modeMenu: '☰ Mode', tabTable: 'Meja', tabTracker: 'Pelacak', tabRecord: 'Catatan', tabEval: 'Eval',
       help: 'Bantuan', share: 'Bagikan', checkUpdate: 'Periksa dan pasang pembaruan',
@@ -2247,6 +2472,9 @@ const RELEASE = 'v002';
     vi: pack({
       appTitle: 'Canasta Cổ Điển', autoLang: 'Tự động', modeSolo: 'Đấu với AI', modeLocal: 'Chuyền máy',
       stockLabel: 'Bộ bài', discardPileLabel: 'Chồng bỏ', takeDiscardBtn: 'Nhặt cả chồng', drawBtn: 'Rút', meldBtn: 'Hạ bài',
+      seatSouth: 'Nam', seatEast: 'Đông', seatNorth: 'Bắc', seatWest: 'Tây', roleYou: 'Bạn', rolePartner: 'Đồng đội',
+      teamNSBase: 'Đội NS', teamEWBase: 'Đội EW', teamNS: 'Đội NS (Bạn)', teamEW: 'Đội EW',
+      close: 'Đóng', evalOnLabel: 'Bật', evalOffLabel: 'Tắt',
       layoffBtn: 'Gửi thêm', discardBtn: 'Đánh', undo: '↶ Hoàn tác', forward: '↷ Tiến', evalBtn: '◎ Đánh giá',
       newRound: '↺ Mới', modeMenu: '☰ Chế độ', tabTable: 'Bàn', tabTracker: 'Theo dõi', tabRecord: 'Ghi chép', tabEval: 'Đánh giá',
       help: 'Trợ giúp', share: 'Chia sẻ', checkUpdate: 'Kiểm tra và cài bản cập nhật',
@@ -2258,6 +2486,9 @@ const RELEASE = 'v002';
     th: pack({
       appTitle: 'คานาสตา', autoLang: 'อัตโนมัติ', modeSolo: 'เล่นกับ AI', modeLocal: 'สลับเครื่อง',
       stockLabel: 'กองจั่ว', discardPileLabel: 'กองทิ้ง', takeDiscardBtn: 'เก็บทั้งกอง', drawBtn: 'จั่ว', meldBtn: 'ลงชุด',
+      seatSouth: 'ใต้', seatEast: 'ตะวันออก', seatNorth: 'เหนือ', seatWest: 'ตะวันตก', roleYou: 'คุณ', rolePartner: 'คู่หู',
+      teamNSBase: 'ทีม NS', teamEWBase: 'ทีม EW', teamNS: 'ทีม NS (คุณ)', teamEW: 'ทีม EW',
+      close: 'ปิด', evalOnLabel: 'เปิด', evalOffLabel: 'ปิด',
       layoffBtn: 'ต่อชุด', discardBtn: 'ทิ้ง', undo: '↶ ย้อน', forward: '↷ ไปหน้า', evalBtn: '◎ ประเมิน',
       newRound: '↺ ใหม่', modeMenu: '☰ โหมด', tabTable: 'โต๊ะ', tabTracker: 'นับไพ่', tabRecord: 'บันทึก', tabEval: 'ประเมิน',
       help: 'วิธีเล่น', share: 'แชร์', checkUpdate: 'ตรวจสอบและติดตั้งอัปเดต',
@@ -6537,18 +6768,54 @@ const RELEASE = 'v002';
     if ($('feltSelect')) $('feltSelect').value = prefs.felt;
     if ($('fourColorToggle')) $('fourColorToggle').checked = prefs.fourColor;
 
+    const closeLabel = t('close');
+    for (const btn of document.querySelectorAll('.dialog-close, #resultCloseBtn')) {
+      btn.setAttribute('aria-label', closeLabel);
+      btn.setAttribute('title', closeLabel);
+    }
+
     renderAll();
+  }
+
+  function wrapRole(base, tag) {
+    if (!tag) return base;
+    if (activeLang === 'zh-TW' || activeLang === 'zh-CN' || activeLang === 'ja') {
+      return base + '（' + tag + '）';
+    }
+    return base + ' (' + tag + ')';
+  }
+
+  function seatCompass(seat, n) {
+    if (n === 2) return seat === 0 ? t('seatSouth') : t('seatNorth');
+    const keys = ['seatSouth', 'seatEast', 'seatNorth', 'seatWest'];
+    return t(keys[seat] || 'seatSouth');
   }
 
   function seatLabel(seat) {
     const n = state ? state.rules.playerCount : prefs.rules.playerCount;
-    const names4 = activeLang.startsWith('zh') ? ['南 (你)', '東', '北 (搭檔)', '西'] : ['South', 'East', 'North', 'West'];
-    const names2 = activeLang.startsWith('zh') ? ['南 (你)', '北 (敵)'] : ['South', 'North'];
-    const base = n === 2 ? (names2[seat] || ('P' + (seat + 1))) : (names4[seat] || ('P' + (seat + 1)));
+    const viewer = activeViewerSeat();
+    const base = seatCompass(seat, n);
+    let label = base;
+    if (viewer >= 0 && seat === viewer) {
+      label = wrapRole(base, t('roleYou'));
+    } else if (n === 4 && viewer >= 0 && Core.teamOf(seat, n) === Core.teamOf(viewer, n)) {
+      label = wrapRole(base, t('rolePartner'));
+    } else if (playMode === 'local' && seatTypes[seat] === 'human') {
+      label = wrapRole(base, 'P' + (seat + 1));
+    }
     const st = seatTypes[seat];
-    if (playMode === 'local' && st === 'human') return 'P' + (seat + 1);
-    if (st === 'ai') return base + ' · AI' + (seatLevels[seat] || prefs.aiLevel);
-    if (st === 'remote') return base + ' · P2P';
+    if (st === 'ai') return label + ' · AI' + (seatLevels[seat] || prefs.aiLevel);
+    if (st === 'remote') return label + ' · P2P';
+    return label;
+  }
+
+  function teamLabel(tm) {
+    const n = state ? state.rules.playerCount : prefs.rules.playerCount;
+    const viewer = activeViewerSeat();
+    const base = n === 2
+      ? (tm === 0 ? t('seatSouth') : t('seatNorth'))
+      : (tm === 0 ? t('teamNSBase') : t('teamEWBase'));
+    if (viewer >= 0 && Core.teamOf(viewer, n) === tm) return wrapRole(base, t('roleYou'));
     return base;
   }
 
@@ -6827,7 +7094,7 @@ const RELEASE = 'v002';
       top.append(el('span', 'seat-name', seatLabel(s)));
       top.append(el('span', 'seat-count', Core.handCountOf(state, s) + (activeLang.startsWith('zh') ? ' 張' : ' cards')));
       const sub = el('div', 'seat-sub');
-      sub.append(el('span', '', tm === 0 ? 'NS' : 'EW'));
+      sub.append(el('span', '', n === 2 ? (tm === myTeam ? t('roleYou') : '') : (tm === 0 ? 'NS' : 'EW')));
       const canN = Core.teamCanastaCount(state, tm);
       sub.append(el('span', '', canN > 0 ? ('★' + canN) : (state.teamHasMelded[tm] ? '✓' : (activeLang.startsWith('zh') ? '未破' : 'Open ' + Core.initialMeldMin(state.initialMatchScores[tm], state.rules)))));
       pill.append(top, sub);
@@ -6899,6 +7166,8 @@ const RELEASE = 'v002';
 
     // Team Meld Zones (Compact stacked badges: K×7 ★Pure 500)
     for (const tm of [0, 1]) {
+      const badgeEl = tm === 0 ? $('teamBadgeNS') : $('teamBadgeEW');
+      if (badgeEl) badgeEl.textContent = teamLabel(tm);
       const box = tm === 0 ? $('meldsNS') : $('meldsEW');
       const minEl = tm === 0 ? $('openMinNS') : $('openMinEW');
       const r3El = tm === 0 ? $('red3NS') : $('red3EW');
@@ -7144,8 +7413,8 @@ const RELEASE = 'v002';
     const b = scoreBucket();
     const s0 = state.matchScores[0], s1 = state.matchScores[1];
     const items = [
-      { label: t('teamNS'), val: s0, wins: b.nsWins, lead: s0 > s1 },
-      { label: t('teamEW'), val: s1, wins: b.ewWins, lead: s1 > s0 }
+      { label: teamLabel(0), val: s0, wins: b.nsWins, lead: s0 > s1 },
+      { label: teamLabel(1), val: s1, wins: b.ewWins, lead: s1 > s0 }
     ];
     for (const it of items) {
       const box = el('div', 'score-box' + (it.lead ? ' leading' : ''));
@@ -7244,7 +7513,12 @@ const RELEASE = 'v002';
 
     const viewer = activeViewerSeat();
     const allowed = evalOn && !curtainLocked && viewer >= 0 && assistAllowedFor(viewer);
-    if (tag) tag.textContent = allowed ? (activeLang.startsWith('zh') ? '開啟' : 'On') : (activeLang.startsWith('zh') ? '關閉' : 'Off');
+    if (tag) {
+      tag.textContent = allowed ? t('evalOnLabel') : t('evalOffLabel');
+      tag.setAttribute('aria-pressed', allowed ? 'true' : 'false');
+      tag.classList.toggle('on', allowed);
+      tag.disabled = isSpectator;
+    }
     if (!allowed) {
       if (mbar) mbar.hidden = true;
       body.replaceChildren(el('p', 'eval-empty', t('evalPrompt')));
@@ -7333,7 +7607,7 @@ const RELEASE = 'v002';
       box.replaceChildren();
       for (const tr of rr.teams) {
         const card = el('div', 'res-team');
-        card.append(el('strong', '', tr.team === 0 ? t('teamNS') : t('teamEW')));
+        card.append(el('strong', '', teamLabel(tr.team)));
         const addRow = (k, v) => {
           const rw = el('div', 'res-row');
           rw.append(el('span', '', k), el('span', '', String(Core.negZero(v))));
@@ -8024,6 +8298,7 @@ const RELEASE = 'v002';
     for (const id of ['undoBtn', 'mUndoBtn']) $(id).onclick = handleUndo;
     for (const id of ['redoBtn', 'mRedoBtn']) $(id).onclick = handleRedo;
     for (const id of ['evalToggleBtn', 'mEvalBtn']) $(id).onclick = toggleEval;
+    if ($('evalStatusTag')) $('evalStatusTag').onclick = toggleEval;
     if ($('mobileEvalBar')) $('mobileEvalBar').onclick = () => switchSideTab('eval');
     for (const id of ['newRoundBtn', 'mNewBtn']) $(id).onclick = () => {
       if (playMode === 'p2p') {
@@ -8075,6 +8350,7 @@ const RELEASE = 'v002';
       startNewRound({ nextRound: true, resetMatch });
     };
     $('resultReplayBtn').onclick = () => { $('roundResult').hidden = true; };
+    if ($('resultCloseBtn')) $('resultCloseBtn').onclick = () => { $('roundResult').hidden = true; };
     $('help').onclick = () => $('helpDialog').showModal();
 
     for (const btn of document.querySelectorAll('.dialog-close, [data-close]')) {

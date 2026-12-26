@@ -91,3 +91,17 @@ node tools/test-e2e-edge.mjs
   - `node tools/test-crypto-p2p.mjs`：`PASS crypto-p2p: 4p-108=1053ms, 2p-108=OK, tamper-reject=5/5, handover=OK, prefix=taione-can-`
   - `node tools/test-e2e-edge.mjs`：`PASS e2e-edge: desk=0px, mob=0px (de/ar RTL=0px), 4-tab=OK, QR=180x180, P2P=24SQ, offline=OK, 0 errors`
 - **[KNOWN_BUGS_CANDIDATE]** `[控制權版本號遞增凍結他席 AI] 玩家入離房遞增全域 controllerEpoch 時，會連帶作廢當前行動中其他 AI 席位的 setTimeout 回呼且若未同步遞增 seq、呼叫 renderAll() 與 scheduleAiIfNeeded()，將造成全桌卡死在 thinking… 與房主介面席位標籤脫鉤 -> 每次變更 seatTypes 或全域 controllerEpoch 後必同步遞增 seq、重繪介面並呼叫 scheduleAiIfNeeded() 重排仍屬 AI 之當前回合。`
+
+## UI/Layout 規範對齊紀錄（2026-12-27 · layout-spec-fix）
+- **對齊依據**：最新 `POKER-GAME-SPEC.md` 5 大版面與互動規範（參考 `tripeaks-solitaire/style.css` 桌機左欄滿屏黃金範本）。
+- **修正摘要**：
+  1. **桌機 >= 960px 左側 100% 全滿屏大牌桌**（`style.css`）：置於樣式表末端 `@media (min-width: 960px)`，透過 CSS Grid + `.workspace { display: contents }` 將 `.topbar` 收進右側欄（`312px–344px`）最上方（零重複 DOM id、不影響手機頂列），左側牌桌 `grid-row: 1 / 3` 頂到底 100% 滿屏並中央置中排布；牌面尺寸以 `clamp()` 自適應放大（手牌 `58–90px`、棄牌頂牌 `68–94px`、牌庫 `60–86px`）。
+  2. **明確標示玩家所屬家別／方位（18 語系）**（`locales.js`、`index.html`、`app.js`）：補齊 18 語系 `seatSouth`/`seatEast`/`seatNorth`/`seatWest`/`roleYou`/`rolePartner`/`teamNSBase`/`teamEWBase`/`close`/`evalOnLabel`/`evalOffLabel`；重寫 `seatLabel()` 與新增 `teamLabel()`，於牌桌座位、自我狀態、隊伍標籤、計分板、對局紀錄、記牌器對手紀錄、回合橫幅與結算明細一致標示方位＋（你）/（搭檔）（`local` 模式亦保留方位）。
+  3. **疊牌／手牌零遮擋與座標 Hit-Test**（`style.css`、`tools/test-e2e-edge.mjs`）：`.card-btn .pcard-svg` 與 `.stock-slot > *` 設 `pointer-events: none`，並於 E2E 驗證手牌重疊列 `document.elementFromPoint(x, y)` 正確命中目標 `.card-btn`。
+  4. **消滅偽按鈕與結算彈窗 × 關閉鍵**（`index.html`、`style.css`、`app.js`）：將 `#evalStatusTag` 由 `<span>` 改為可點擊切換的 `<button type="button" class="status-pill status-pill-btn">`（同步 `aria-pressed`、`.on` 與文字）；`#mobileEvalBar` 改為語意化 `<button type="button">`；`.result-card` 新增右上角（RTL 自動翻轉左上角 `inset-inline-end`）低調 `×` 關閉鈕 `#resultCloseBtn`。
+  5. **E2E 斷言補齊與離線檔重建**（`tools/test-e2e-edge.mjs`、`offline.html`）：新增桌機頂部對齊與牌桌高度、牌面放大、en/zh-TW 方位＋（你）標籤、手牌 Hit-Test、`#evalStatusTag` 雙端切換、Puzzle 10 實戰關門結算後實點 `#resultCloseBtn` 關閉與手機頂列堆疊斷言。
+- **驗證結果**：
+  - `node tools/offline.mjs`：重建成功
+  - `node --test tools/verify.mjs`：16/16 PASS
+  - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs C:\projects\webApp\canasta`：`PASS stability-lint canasta: 0 error(s), 0 warn(s)`
+  - `node tools/test-e2e-edge.mjs`：`PASS e2e-edge: desk=0px, mob=0px (de/ar RTL=0px), 4-tab=OK, QR=180x180, P2P=TTNA, offline=OK, 0 errors`

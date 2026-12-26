@@ -128,6 +128,53 @@ try {
   const handCount = await desk.eval('document.querySelectorAll("#playerHand .card-btn").length');
   assert.ok(handCount >= 11, `Expected >=11 dealt cards, got ${handCount}`);
 
+  // Layout Spec 1: Desktop >= 960px full-height left felt table + topbar tucked inside right sidebar + scaled cards
+  const layoutDesk = await desk.eval(`(() => {
+    const t = document.querySelector('.pane-table').getBoundingClientRect();
+    const tb = document.querySelector('.topbar').getBoundingClientRect();
+    const c = document.querySelector('#playerHand .card-btn').getBoundingClientRect();
+    const d = document.getElementById('discardTopBox').getBoundingClientRect();
+    return { tTop: t.top, tRight: t.right, tH: t.height, tbTop: tb.top, tbLeft: tb.left, cardW: c.width, discW: d.width };
+  })()`);
+  assert.ok(layoutDesk.tTop <= 24, `Left table should align near top: ${layoutDesk.tTop}`);
+  assert.ok(Math.abs(layoutDesk.tTop - layoutDesk.tbTop) <= 8, `Table top (${layoutDesk.tTop}) should align with right topbar (${layoutDesk.tbTop})`);
+  assert.ok(layoutDesk.tbLeft >= layoutDesk.tRight - 2, `Topbar must sit inside right sidebar: tbLeft=${layoutDesk.tbLeft}, tRight=${layoutDesk.tRight}`);
+  assert.ok(layoutDesk.tH >= 720, `Left table should fill desktop height: ${layoutDesk.tH}`);
+  assert.ok(layoutDesk.cardW >= 68, `Desktop hand cards should scale up: ${layoutDesk.cardW}`);
+  assert.ok(layoutDesk.discW >= 68, `Desktop discard card should scale up: ${layoutDesk.discW}`);
+
+  // Layout Spec 2: Compass seat + (You) label consistent across table, scoreboard & team badge (en + zh-TW)
+  await desk.eval('(() => { const s = document.getElementById("language"); s.value = "en"; s.dispatchEvent(new Event("change")); })()');
+  await wait(160);
+  const enLabels = await desk.eval(`({
+    self: document.getElementById('seatSelf').textContent,
+    badge: document.getElementById('teamBadgeNS').textContent,
+    score: document.getElementById('scoreboardGrid').textContent
+  })`);
+  assert.match(enLabels.self, /South\s*\(You\)/, `Self seat missing compass+(You) in en: ${enLabels.self}`);
+  assert.match(enLabels.badge, /NS\s*\(You\)/, `Team badge missing (You) in en: ${enLabels.badge}`);
+  assert.match(enLabels.score, /NS\s*\(You\)/, `Scoreboard missing (You) in en: ${enLabels.score}`);
+
+  // Layout Spec 3: Pointer hit-test across overlapping hand cards (no empty slot / SVG intercept)
+  const hitOk = await desk.eval(`(() => {
+    const cards = [...document.querySelectorAll('#playerHand .card-btn')];
+    if (cards.length < 2) return { ok: false, reason: 'too_few_cards' };
+    for (let i = 0; i < cards.length; i++) {
+      const r = cards[i].getBoundingClientRect();
+      const x = i === cards.length - 1 ? r.left + r.width / 2 : r.left + 8;
+      const y = r.top + r.height * 0.72;
+      const el = document.elementFromPoint(x, y);
+      if (el !== cards[i] && !cards[i].contains(el)) {
+        return { ok: false, index: i, tag: el?.tagName, cls: el?.className };
+      }
+      if (el !== cards[i]) {
+        return { ok: false, index: i, reason: 'child_intercepted', tag: el?.tagName, cls: el?.className };
+      }
+    }
+    return { ok: true, count: cards.length };
+  })()`);
+  assert.equal(hitOk.ok, true, `Hand card hit-test failed: ${JSON.stringify(hitOk)}`);
+
   // Draw stock if it's human turn or wait up to 2s for AI
   for (let i = 0; i < 12; i++) {
     const canDraw = await desk.eval('!document.getElementById("drawStockBtn").disabled');
@@ -143,13 +190,26 @@ try {
   const drawBtnHiddenInMeld = await desk.eval('document.getElementById("drawStockBtn").hidden');
   assert.equal(drawBtnHiddenInMeld, true, 'drawStockBtn must be hidden during meld phase');
 
-  // Toggle Eval & check auto-switch to Eval side tab
+  // Toggle Eval & check auto-switch to Eval side tab + Layout Spec 4: #evalStatusTag is a real <button>
   await desk.eval('document.getElementById("evalToggleBtn").click()');
   await wait(200);
   const sideTab = await desk.eval('document.getElementById("paneSide").dataset.sideTab');
   assert.equal(sideTab, 'eval');
   const evalHtml = await desk.eval('document.getElementById("evalBody").textContent.length');
   assert.ok(evalHtml > 20, 'Eval panel rendered content');
+  const pillTag = await desk.eval('document.getElementById("evalStatusTag").tagName');
+  assert.equal(pillTag, 'BUTTON', '#evalStatusTag must be a real <button>, not a <span>');
+  const pillOnBefore = await desk.eval('document.getElementById("evalStatusTag").getAttribute("aria-pressed")');
+  assert.equal(pillOnBefore, 'true');
+  await desk.eval('document.getElementById("evalStatusTag").click()');
+  await wait(120);
+  const pillOffAfter = await desk.eval('({ pressed: document.getElementById("evalStatusTag").getAttribute("aria-pressed"), text: document.getElementById("evalStatusTag").textContent })');
+  assert.equal(pillOffAfter.pressed, 'false', '#evalStatusTag click must toggle eval off');
+  assert.equal(pillOffAfter.text, 'Off', '#evalStatusTag text must update to Off');
+  await desk.eval('document.getElementById("evalStatusTag").click()');
+  await wait(120);
+  const pillOnAgain = await desk.eval('document.getElementById("evalStatusTag").getAttribute("aria-pressed")');
+  assert.equal(pillOnAgain, 'true', '#evalStatusTag click must toggle eval back on');
 
   // Share dialog QR <svg> actual render check
   await desk.eval('document.getElementById("shareBtn").click()');
@@ -158,13 +218,37 @@ try {
   assert.ok(qrSize && qrSize.w >= 120 && qrSize.h >= 120, `QR SVG invalid: ${JSON.stringify(qrSize)}`);
   await desk.eval('document.getElementById("shareDialog").close()');
 
-  // Load Puzzle 1 & verify puzzle banner + no score mutation
+  // Load Puzzle 10, complete go-out legitimately & verify #resultCloseBtn (×) closes overlay
   await desk.eval('document.getElementById("puzzleBtn").click()');
   await wait(150);
-  await desk.eval('document.querySelector("#puzzleList .puzzle-item button").click()');
+  await desk.eval('document.querySelectorAll("#puzzleList .puzzle-item button")[18].click()'); // item 10 Play button (2 btns per item: 0,2,...,18)
   await wait(200);
   const pzHidden = await desk.eval('document.getElementById("puzzleBanner").hidden');
   assert.equal(pzHidden, false, 'Puzzle banner must show');
+  await desk.eval('(() => { for (const c of document.querySelectorAll("#playerHand .card-btn")) c.click(); })()');
+  await wait(120);
+  await desk.eval('document.getElementById("meldBtn").click()');
+  await wait(250);
+  const resVisible = await desk.eval('!document.getElementById("roundResult").hidden');
+  assert.equal(resVisible, true, 'Completing Puzzle 10 must open #roundResult overlay');
+  const closeBtnTag = await desk.eval('document.getElementById("resultCloseBtn").tagName');
+  assert.equal(closeBtnTag, 'BUTTON', '#resultCloseBtn must be a real button');
+  await desk.eval('document.getElementById("resultCloseBtn").click()');
+  await wait(120);
+  const resClosed = await desk.eval('document.getElementById("roundResult").hidden');
+  assert.equal(resClosed, true, 'Clicking × (#resultCloseBtn) must dismiss result overlay');
+
+  // Also check zh-TW compass + (你) labels
+  await desk.eval('(() => { const s = document.getElementById("language"); s.value = "zh-TW"; s.dispatchEvent(new Event("change")); })()');
+  await wait(180);
+  const zhLabels = await desk.eval(`({
+    self: document.getElementById('seatSelf').textContent,
+    badge: document.getElementById('teamBadgeNS').textContent,
+    score: document.getElementById('scoreboardGrid').textContent
+  })`);
+  assert.match(zhLabels.self, /南家（你）/, `Self seat missing 南家（你） in zh-TW: ${zhLabels.self}`);
+  assert.match(zhLabels.badge, /NS（你）/, `Team badge missing NS（你） in zh-TW: ${zhLabels.badge}`);
+  assert.match(zhLabels.score, /NS（你）/, `Scoreboard missing NS（你） in zh-TW: ${zhLabels.score}`);
 
   // IO record roundtrip check
   await desk.eval('document.getElementById("ioBtn").click()');
@@ -196,6 +280,8 @@ try {
 
   const mobOverflow = await mob.eval('document.documentElement.scrollWidth - window.innerWidth');
   assert.ok(mobOverflow <= 1, `Mobile 390 overflow: ${mobOverflow}px`);
+  const mobTopbarAbove = await mob.eval('(() => { const tb = document.querySelector(".topbar").getBoundingClientRect(); const t = document.querySelector(".pane-table").getBoundingClientRect(); return tb.bottom <= t.top + 8; })()');
+  assert.equal(mobTopbarAbove, true, 'Mobile topbar must remain stacked above table');
 
   // Select a card, switch across all 4 mobile tabs, confirm selection preserved!
   await mob.eval('document.querySelector("#playerHand .card-btn").click()');
@@ -214,6 +300,17 @@ try {
   await wait(200);
   const mobTabAfterEval = await mob.eval('document.querySelector(".workspace").dataset.tab');
   assert.equal(mobTabAfterEval, 'table', 'Mobile Eval toggle must stay on table tab');
+
+  // Also check mobile eval status pill toggle
+  await mob.eval('document.getElementById("tabEval").click()');
+  await wait(120);
+  const mobPillPressed0 = await mob.eval('document.getElementById("evalStatusTag").getAttribute("aria-pressed")');
+  await mob.eval('document.getElementById("evalStatusTag").click()');
+  await wait(120);
+  const mobPillPressed1 = await mob.eval('document.getElementById("evalStatusTag").getAttribute("aria-pressed")');
+  assert.notEqual(mobPillPressed1, mobPillPressed0, 'Mobile #evalStatusTag must toggle eval state');
+  await mob.eval('document.getElementById("tabTable").click()');
+  await wait(100);
 
   // Extreme locales: de (longest strings) & ar (RTL)
   for (const lang of ['de', 'ar']) {

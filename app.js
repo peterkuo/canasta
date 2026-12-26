@@ -253,18 +253,54 @@
     if ($('feltSelect')) $('feltSelect').value = prefs.felt;
     if ($('fourColorToggle')) $('fourColorToggle').checked = prefs.fourColor;
 
+    const closeLabel = t('close');
+    for (const btn of document.querySelectorAll('.dialog-close, #resultCloseBtn')) {
+      btn.setAttribute('aria-label', closeLabel);
+      btn.setAttribute('title', closeLabel);
+    }
+
     renderAll();
+  }
+
+  function wrapRole(base, tag) {
+    if (!tag) return base;
+    if (activeLang === 'zh-TW' || activeLang === 'zh-CN' || activeLang === 'ja') {
+      return base + '（' + tag + '）';
+    }
+    return base + ' (' + tag + ')';
+  }
+
+  function seatCompass(seat, n) {
+    if (n === 2) return seat === 0 ? t('seatSouth') : t('seatNorth');
+    const keys = ['seatSouth', 'seatEast', 'seatNorth', 'seatWest'];
+    return t(keys[seat] || 'seatSouth');
   }
 
   function seatLabel(seat) {
     const n = state ? state.rules.playerCount : prefs.rules.playerCount;
-    const names4 = activeLang.startsWith('zh') ? ['南 (你)', '東', '北 (搭檔)', '西'] : ['South', 'East', 'North', 'West'];
-    const names2 = activeLang.startsWith('zh') ? ['南 (你)', '北 (敵)'] : ['South', 'North'];
-    const base = n === 2 ? (names2[seat] || ('P' + (seat + 1))) : (names4[seat] || ('P' + (seat + 1)));
+    const viewer = activeViewerSeat();
+    const base = seatCompass(seat, n);
+    let label = base;
+    if (viewer >= 0 && seat === viewer) {
+      label = wrapRole(base, t('roleYou'));
+    } else if (n === 4 && viewer >= 0 && Core.teamOf(seat, n) === Core.teamOf(viewer, n)) {
+      label = wrapRole(base, t('rolePartner'));
+    } else if (playMode === 'local' && seatTypes[seat] === 'human') {
+      label = wrapRole(base, 'P' + (seat + 1));
+    }
     const st = seatTypes[seat];
-    if (playMode === 'local' && st === 'human') return 'P' + (seat + 1);
-    if (st === 'ai') return base + ' · AI' + (seatLevels[seat] || prefs.aiLevel);
-    if (st === 'remote') return base + ' · P2P';
+    if (st === 'ai') return label + ' · AI' + (seatLevels[seat] || prefs.aiLevel);
+    if (st === 'remote') return label + ' · P2P';
+    return label;
+  }
+
+  function teamLabel(tm) {
+    const n = state ? state.rules.playerCount : prefs.rules.playerCount;
+    const viewer = activeViewerSeat();
+    const base = n === 2
+      ? (tm === 0 ? t('seatSouth') : t('seatNorth'))
+      : (tm === 0 ? t('teamNSBase') : t('teamEWBase'));
+    if (viewer >= 0 && Core.teamOf(viewer, n) === tm) return wrapRole(base, t('roleYou'));
     return base;
   }
 
@@ -543,7 +579,7 @@
       top.append(el('span', 'seat-name', seatLabel(s)));
       top.append(el('span', 'seat-count', Core.handCountOf(state, s) + (activeLang.startsWith('zh') ? ' 張' : ' cards')));
       const sub = el('div', 'seat-sub');
-      sub.append(el('span', '', tm === 0 ? 'NS' : 'EW'));
+      sub.append(el('span', '', n === 2 ? (tm === myTeam ? t('roleYou') : '') : (tm === 0 ? 'NS' : 'EW')));
       const canN = Core.teamCanastaCount(state, tm);
       sub.append(el('span', '', canN > 0 ? ('★' + canN) : (state.teamHasMelded[tm] ? '✓' : (activeLang.startsWith('zh') ? '未破' : 'Open ' + Core.initialMeldMin(state.initialMatchScores[tm], state.rules)))));
       pill.append(top, sub);
@@ -615,6 +651,8 @@
 
     // Team Meld Zones (Compact stacked badges: K×7 ★Pure 500)
     for (const tm of [0, 1]) {
+      const badgeEl = tm === 0 ? $('teamBadgeNS') : $('teamBadgeEW');
+      if (badgeEl) badgeEl.textContent = teamLabel(tm);
       const box = tm === 0 ? $('meldsNS') : $('meldsEW');
       const minEl = tm === 0 ? $('openMinNS') : $('openMinEW');
       const r3El = tm === 0 ? $('red3NS') : $('red3EW');
@@ -860,8 +898,8 @@
     const b = scoreBucket();
     const s0 = state.matchScores[0], s1 = state.matchScores[1];
     const items = [
-      { label: t('teamNS'), val: s0, wins: b.nsWins, lead: s0 > s1 },
-      { label: t('teamEW'), val: s1, wins: b.ewWins, lead: s1 > s0 }
+      { label: teamLabel(0), val: s0, wins: b.nsWins, lead: s0 > s1 },
+      { label: teamLabel(1), val: s1, wins: b.ewWins, lead: s1 > s0 }
     ];
     for (const it of items) {
       const box = el('div', 'score-box' + (it.lead ? ' leading' : ''));
@@ -960,7 +998,12 @@
 
     const viewer = activeViewerSeat();
     const allowed = evalOn && !curtainLocked && viewer >= 0 && assistAllowedFor(viewer);
-    if (tag) tag.textContent = allowed ? (activeLang.startsWith('zh') ? '開啟' : 'On') : (activeLang.startsWith('zh') ? '關閉' : 'Off');
+    if (tag) {
+      tag.textContent = allowed ? t('evalOnLabel') : t('evalOffLabel');
+      tag.setAttribute('aria-pressed', allowed ? 'true' : 'false');
+      tag.classList.toggle('on', allowed);
+      tag.disabled = isSpectator;
+    }
     if (!allowed) {
       if (mbar) mbar.hidden = true;
       body.replaceChildren(el('p', 'eval-empty', t('evalPrompt')));
@@ -1049,7 +1092,7 @@
       box.replaceChildren();
       for (const tr of rr.teams) {
         const card = el('div', 'res-team');
-        card.append(el('strong', '', tr.team === 0 ? t('teamNS') : t('teamEW')));
+        card.append(el('strong', '', teamLabel(tr.team)));
         const addRow = (k, v) => {
           const rw = el('div', 'res-row');
           rw.append(el('span', '', k), el('span', '', String(Core.negZero(v))));
@@ -1740,6 +1783,7 @@
     for (const id of ['undoBtn', 'mUndoBtn']) $(id).onclick = handleUndo;
     for (const id of ['redoBtn', 'mRedoBtn']) $(id).onclick = handleRedo;
     for (const id of ['evalToggleBtn', 'mEvalBtn']) $(id).onclick = toggleEval;
+    if ($('evalStatusTag')) $('evalStatusTag').onclick = toggleEval;
     if ($('mobileEvalBar')) $('mobileEvalBar').onclick = () => switchSideTab('eval');
     for (const id of ['newRoundBtn', 'mNewBtn']) $(id).onclick = () => {
       if (playMode === 'p2p') {
@@ -1791,6 +1835,7 @@
       startNewRound({ nextRound: true, resetMatch });
     };
     $('resultReplayBtn').onclick = () => { $('roundResult').hidden = true; };
+    if ($('resultCloseBtn')) $('resultCloseBtn').onclick = () => { $('roundResult').hidden = true; };
     $('help').onclick = () => $('helpDialog').showModal();
 
     for (const btn of document.querySelectorAll('.dialog-close, [data-close]')) {
