@@ -4,9 +4,8 @@
 撲克牌類家族第 32 款作品「卡納斯塔（Canasta Classic）」，提供歐美經典 108 張雙副牌 4 人 2v2 搭檔（南＋北 NS vs 東＋西 EW，每人 11 張）與 2 人單挑（每人 15 張）對戰（單人對電腦 Lv.1–6 / 同機傳玩防偷窺 / 線上零信任 P2P 加密對戰＋最多 8 人唯讀觀戰）。
 
 ## 當前進度與 Git 狀態
-- **版本**：`v001`（本機獨立 Git 儲存庫，分支 `main`）
-- **狀態**：完成全部核心實作、`icons/`、`offline.html`、6 道品質驗收、`stability-lint`、`AUDIT_REPORT.md` 與本機 Git 初始提交（工作區乾淨）。
-- **暫緩事項（GitHub 建倉冷卻策略）**：依指示**暫未執行 `gh repo create`**、未推送遠端、未登錄 `webApps` 與 `catalog.local`。
+- **版本**：`v002`（本機獨立 Git 儲存庫，分支 `main`，已連線遠端 `peterkuo/canasta`）
+- **狀態**：已依 [REVIEW.md](REVIEW.md) 完成 Top 3 與關鍵 Bug 修繕（P2P 客端動作鏈轉發房主仲裁同步、`?room=` 一鍵入房、階段感知單一焦點操作列與手機頂／底列瘦身、新摸牌 `.just-drawn` 高亮、桌機快捷鍵與白話文案收斂），重建 `offline.html` 並通過全套自動化驗收。
 
 ## 一鍵補發布指令（待冷卻期結束由總控或專屬窗口執行）
 確認已完成 GitHub 建倉授權後，於 `C:\projects\webApp\canasta` 依序執行：
@@ -65,3 +64,9 @@ node tools/test-e2e-edge.mjs
 - **正式網址 / Pages**：[https://peterkuo.github.io/canasta/](https://peterkuo.github.io/canasta/)（`main` / `/` 已啟用）
 - **交付版本**：`v001`（程式提交 `e1df7754fe62f4b354dd745f476672a7cad14936`，純交接紀錄不升版）
 - **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
+
+## v002 修繕紀錄（2026-12-26 · Wave4A-PokerRed）
+- **P0 — P2P 房主仲裁同步與 `?room=` 一鍵入房**：修正 `app.js` `commitMoveAndSync()`，客端禁止改動本地假牌庫，一律轉發 `{ type: 'action', move }` 由房主執行並回傳 `state_sync`（同步 `stockCount`、`seatTypes`）與 `mp_hand_private`（含 `lastDrawCards`）；客端入房即補發手牌並清空本地假 `state.stock`（`canasta-core.js` `cloneState`/`visibleState` 同步防空值）；`?room=ABCD` 自動切換 P2P 分段、預填房號並聚焦「加入」。雙分頁 E2E 已實測客端實際摸牌與棄牌並核對雙方牌庫／棄牌堆一致。
+- **P1 — 階段感知操作列與手機瘦身**：`renderActionButtons()` 依 `draw`/`meld` 階段動態顯隱非當前按鈕，`handLen === 1 && !hasC` 時停用棄牌並以「留牌過」為主按鈕；統一低彩無印按鈕語彙、移除 JS 動態 emoji；手機開 `◎ 評估` 維持於牌桌顯示 `#mobileEvalBar`；語言與外觀統一收進「？」設定區，手機 `.topbar` 縮回單列。
+- **P2 — 新摸牌高亮與桌機快捷鍵**：於 `renderHand()` 標記 `state.lastDrawCards`（`.card-btn.just-drawn` 含紅 3 補牌）；新增桌機鍵盤快捷鍵（`Space`/`D` 摸牌、`Enter` 棄牌／攤牌、`Esc` 清選牌、`Ctrl/Cmd+Z` 悔棋）；將 `SRA 257-bit`／`EV` 改為白話「公平驗牌／分差」。
+- **驗證結果（v002）**：`verify.mjs` 16/16 PASS、`stability-lint` 0 error/0 warn、`test-e2e-edge.mjs` PASS（含 P2P 客端出牌同步）、`test-properties.mjs` PASS、`test-crypto-p2p.mjs` PASS、`stability-smoke` 5/5 PASS。

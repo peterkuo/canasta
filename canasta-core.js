@@ -235,7 +235,8 @@
       dealer: s.dealer,
       turn: s.turn,
       phase: s.phase, // 'draw' | 'meld' | 'over'
-      stock: s.stock.slice(),
+      stock: Array.isArray(s.stock) ? s.stock.slice() : null,
+      stockCount: Array.isArray(s.stock) ? s.stock.length : (s.stockCount || 0),
       discardPile: s.discardPile.slice(),
       pileFrozenByWild: s.pileFrozenByWild,
       hands,
@@ -1254,9 +1255,9 @@
     const handCounts = new Array(n);
     const knownOppPicks = new Array(n);
     for (let i = 0; i < n; i++) {
-      hands[i] = i === seat ? state.hands[i].slice() : [];
-      handCounts[i] = state.hands[i].length;
-      knownOppPicks[i] = state.knownOppPicks[i].slice();
+      hands[i] = i === seat ? (state.hands[i] ? state.hands[i].slice() : []) : [];
+      handCounts[i] = handCountOf(state, i);
+      knownOppPicks[i] = state.knownOppPicks[i] ? state.knownOppPicks[i].slice() : [];
     }
     return {
       rules: {
@@ -1270,7 +1271,7 @@
       dealer: state.dealer,
       turn: state.turn,
       phase: state.phase,
-      stockCount: state.stock.length,
+      stockCount: Array.isArray(state.stock) ? state.stock.length : (state.stockCount || 0),
       discardPile: state.discardPile.slice(),
       pileFrozenByWild: state.pileFrozenByWild,
       hands,

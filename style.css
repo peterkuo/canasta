@@ -276,6 +276,7 @@ html[data-felt="linen"] .turn-banner { background: rgba(44, 42, 38, 0.12); color
   border-radius: 8px;
   background: rgba(240, 201, 101, 0.22);
   border: 1px solid rgba(240, 201, 101, 0.45);
+  cursor: pointer;
 }
 
 .draw-arena {
@@ -399,8 +400,14 @@ html[data-felt="linen"] .draw-arena { background: rgba(44, 42, 38, 0.06); }
 }
 .discard-count-info { font-size: 0.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .discard-pts-info { font-size: 0.75rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
-.take-btn { align-self: flex-start; background: #d49f28; color: #1f1a0d; border-color: #b78516; font-weight: 750; }
-.take-btn:hover:not(:disabled) { background: #e3af38; }
+.take-btn {
+  align-self: flex-start;
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  font-weight: 700;
+}
+.take-btn:hover:not(:disabled) { background: var(--surface-alt); border-color: var(--accent); }
 
 /* Team Melds Compact Stacked Badges */
 .teams-meld-grid {
@@ -574,6 +581,22 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
 .card-btn.selected { transform: translateY(-10px); z-index: 5; }
 .card-btn.hinted { transform: translateY(-5px); z-index: 4; }
 .card-btn.staged { opacity: 0.45; transform: translateY(-4px); }
+.card-btn.just-drawn { transform: translateY(-4px); z-index: 3; }
+.card-btn.just-drawn .pcard-svg {
+  box-shadow: 0 0 0 2px #f0c965, 0 4px 10px rgba(240, 201, 101, 0.35);
+}
+.card-btn.just-drawn::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f0c965;
+  border: 1.5px solid #2c2a26;
+  pointer-events: none;
+}
 .card-btn:hover:not(:disabled) { transform: translateY(-7px); z-index: 6; }
 
 /* Action Bars */
@@ -599,12 +622,14 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
 }
 .act-btn:hover:not(:disabled) { background: var(--surface-alt); }
 .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.act-btn.primary { background: #e6ebe7; border-color: #38574a; color: #1d352a; }
-.act-btn.meld-btn { background: #d4f0df; border-color: #2f7a53; color: #184930; }
-.act-btn.stage-btn { background: #fff3cd; border-color: #b78516; color: #664600; }
-.act-btn.layoff-btn { background: #dbeafe; border-color: #2563eb; color: #1e3a8a; }
-.act-btn.warn-btn { background: #fde8e8; border-color: #b83227; color: #7f1d1d; }
-.act-btn.subtle { background: rgba(255, 255, 255, 0.85); }
+.act-btn.primary { background: var(--accent); border-color: var(--accent-strong); color: #fbf9f4; }
+.act-btn.primary:hover:not(:disabled) { background: var(--accent-strong); }
+.act-btn.meld-btn,
+.act-btn.stage-btn,
+.act-btn.layoff-btn { background: var(--surface); border-color: rgba(56, 87, 74, 0.45); color: var(--ink); }
+.act-btn.warn-btn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.act-btn.warn-btn.primary { background: var(--danger); border-color: #8b1e16; color: #fbf9f4; }
+.act-btn.subtle { background: rgba(251, 249, 244, 0.88); }
 .act-btn.large { min-height: 48px; padding: 10px 22px; font-size: 1rem; }
 
 .mobile-quick-bar { display: none; }
@@ -1041,11 +1066,13 @@ html[data-felt="linen"] .red3-pill { color: #8f1d14; background: rgba(184, 50, 3
 
 /* Mobile Responsive (<= 959px): Full-Screen Table + Bottom 4 Lightweight Tabs */
 @media (max-width: 959px) {
-  .topbar { padding: 4px 10px 6px; gap: 4px; }
-  .app-title { font-size: 1rem; }
-  .top-controls { gap: 4px; width: 100%; justify-content: flex-end; }
-  .lang-select { min-width: 7.4rem; height: 34px; font-size: 0.78rem; }
-  .level-select { min-width: 72px; height: 34px; font-size: 0.78rem; }
+  .topbar { padding: 4px 10px 6px; gap: 6px; flex-wrap: nowrap; }
+  .brand-row { gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+  .app-title { font-size: 0.98rem; }
+  .version-tag { display: none; }
+  .mode-badge { font-size: 0.68rem; padding: 1px 6px; }
+  .top-controls { gap: 4px; width: auto; flex-shrink: 0; justify-content: flex-end; }
+  .level-select { min-width: 64px; height: 34px; font-size: 0.76rem; padding: 0 6px; }
   .icon-btn { width: 34px; height: 34px; min-width: 34px; }
 
   .workspace {

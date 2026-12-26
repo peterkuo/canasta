@@ -115,6 +115,7 @@
   let redoStack = [];
   let selectedUids = new Set();
   let hintedUids = new Set();
+  let justDrawnUids = new Set();
   let pendingOpenGroups = []; // array of uid[] staged before committing initial meld
   let evalOn = false;
   let curtainLocked = false;
@@ -203,8 +204,8 @@
     }
 
     document.documentElement.dataset.felt = prefs.felt;
-    for (const id of ['feltSelect', 'helpFeltSelect']) if ($(id)) $(id).value = prefs.felt;
-    for (const id of ['fourColorToggle', 'helpFourColor']) if ($(id)) $(id).checked = prefs.fourColor;
+    if ($('feltSelect')) $('feltSelect').value = prefs.felt;
+    if ($('fourColorToggle')) $('fourColorToggle').checked = prefs.fourColor;
 
     renderAll();
   }
@@ -311,6 +312,7 @@
     redoStack = [];
     selectedUids.clear();
     hintedUids.clear();
+    justDrawnUids.clear();
     pendingOpenGroups = [];
     scoreCommittedForRound = false;
     curtainLocked = (playMode === 'local' && !state.puzzleId && humanCount() >= 2 && seatTypes[state.turn] === 'human');
@@ -362,6 +364,15 @@
 
   function commitMoveAndSync(mv, fromRemote) {
     if (!state || state.phase === 'over') return false;
+
+    // P2P Guest: NEVER mutate local state or draw from a fake local stock — forward action to host!
+    if (playMode === 'p2p' && !p2pIsHost && !fromRemote) {
+      if (!transport) return { ok: false, reason: 'disconnected' };
+      if (mv.type !== 'drawStock' && mv.type !== 'takeDiscard') justDrawnUids.clear();
+      transport.sendTo(transport.hostPeerId, { type: 'action', move: mv });
+      return { ok: true, pending: true };
+    }
+
     const prevSeat = state.turn;
     if (!fromRemote) saveSnapshot();
 
@@ -389,20 +400,29 @@
       return res;
     }
 
-    if (mv.seat === activeViewerSeat()) {
+    const viewer = activeViewerSeat();
+    if (mv.seat === viewer) {
       selectedUids.clear();
       hintedUids.clear();
+      if (mv.type === 'drawStock' || mv.type === 'takeDiscard') {
+        const curHand = new Set(state.hands[viewer] || []);
+        justDrawnUids = new Set((state.lastDrawCards || []).filter(u => curHand.has(u)));
+      } else {
+        justDrawnUids.clear();
+      }
       if (mv.type !== 'meld' && mv.type !== 'layoff' && mv.type !== 'meldBatch') {
         pendingOpenGroups = [];
       }
     } else {
-      const vHand = new Set(state.hands[activeViewerSeat()] || []);
+      const vHand = new Set(state.hands[viewer] || []);
       for (const u of [...selectedUids]) if (!vHand.has(u)) selectedUids.delete(u);
       for (const u of [...hintedUids]) if (!vHand.has(u)) hintedUids.delete(u);
+      for (const u of [...justDrawnUids]) if (!vHand.has(u)) justDrawnUids.delete(u);
     }
 
-    if (playMode === 'p2p' && transport && !fromRemote) {
+    if (playMode === 'p2p' && p2pIsHost && transport) {
       broadcastStateSync();
+      sendPrivateHands(mv.seat, mv.type === 'drawStock' || mv.type === 'takeDiscard');
     }
 
     if (state.phase === 'over') {
@@ -458,8 +478,12 @@
     const cb = $('cryptoBadge');
     if (cb) {
       cb.hidden = !(playMode === 'p2p' || (state && state.p2pVerified));
-      cb.textContent = (state && state.p2pVerified) ? 'SRA ✓ Verified' : 'SRA 257-bit';
+      cb.textContent = (state && state.p2pVerified)
+        ? (activeLang.startsWith('zh') ? '已驗牌' : 'Fairness Verified')
+        : (activeLang.startsWith('zh') ? '公平驗牌' : 'Fair Deal');
     }
+    const lvSel = $('levelSelect');
+    if (lvSel) lvSel.hidden = playMode !== 'solo';
     const ha = $('hostAiBadge');
     if (ha) {
       const hasAi = seatTypes.slice(0, r.playerCount).includes('ai');
@@ -482,7 +506,7 @@
       const pill = el('div', 'seat-pill ' + (tm === myTeam ? 'partner' : 'enemy') + (state.turn === s && state.phase !== 'over' ? ' active' : ''));
       const top = el('div', 'seat-pill-top');
       top.append(el('span', 'seat-name', seatLabel(s)));
-      top.append(el('span', 'seat-count', Core.handCountOf(state, s) + ' 🂠'));
+      top.append(el('span', 'seat-count', Core.handCountOf(state, s) + (activeLang.startsWith('zh') ? ' 張' : ' cards')));
       const sub = el('div', 'seat-sub');
       sub.append(el('span', '', tm === 0 ? 'NS' : 'EW'));
       const canN = Core.teamCanastaCount(state, tm);
@@ -495,7 +519,7 @@
   function renderCenter() {
     if (!state) return;
     const stockBtn = $('stockPileBtn');
-    const stockN = state.stock ? state.stock.length : (state.stockCount || 0);
+    const stockN = Array.isArray(state.stock) ? state.stock.length : (state.stockCount || 0);
     if ($('stockCount')) $('stockCount').textContent = String(stockN);
     if ($('drawCountTag')) $('drawCountTag').textContent = '+' + Core.drawCountOf(state.rules);
     if (stockBtn) stockBtn.disabled = !(isHumanTurn() && state.phase === 'draw' && stockN > 0);
@@ -517,10 +541,10 @@
     if (pill) {
       if (top < 0) { pill.textContent = '—'; pill.className = 'pile-status-pill'; }
       else if (Core.isBlack3(top)) {
-        pill.textContent = activeLang.startsWith('zh') ? '⛔ 黑3阻擋' : '⛔ STOP';
+        pill.textContent = activeLang.startsWith('zh') ? '黑3止撿' : 'STOP';
         pill.className = 'pile-status-pill blocked';
       } else if (frozen || Core.isWild(top)) {
-        pill.textContent = activeLang.startsWith('zh') ? '❄ 凍結(需雙自然)' : '❄ FROZEN';
+        pill.textContent = activeLang.startsWith('zh') ? '凍結（需雙自然）' : 'FROZEN';
         pill.className = 'pile-status-pill frozen';
       } else {
         pill.textContent = activeLang.startsWith('zh') ? '可撿' : 'Open';
@@ -698,9 +722,11 @@
       const isSel = selectedUids.has(u);
       const isHint = hintedUids.has(u);
       const isStaged = stagedSet.has(u);
+      const isDrawn = justDrawnUids.has(u);
       if (isSel) btn.classList.add('selected');
       if (isHint) btn.classList.add('hinted');
       if (isStaged) btn.classList.add('staged');
+      if (isDrawn) btn.classList.add('just-drawn');
       btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
       btn.setAttribute('aria-label', PC.cardLabel(u));
       btn.innerHTML = PC.renderCardSVG(u, {
@@ -716,6 +742,7 @@
           showToast(activeLang.startsWith('zh') ? '此牌已加入破冰暫存，可先取消暫存' : 'Card is staged in pending opening');
           return;
         }
+        justDrawnUids.clear();
         if (selectedUids.has(u)) selectedUids.delete(u);
         else selectedUids.add(u);
         renderAll();
@@ -740,37 +767,55 @@
 
     if (!state) return;
     const myTurn = isHumanTurn();
-    const isDraw = myTurn && state.phase === 'draw';
-    const isMeld = myTurn && state.phase === 'meld';
+    const phaseDraw = state.phase === 'draw';
+    const phaseMeld = state.phase === 'meld';
+    const isDraw = myTurn && phaseDraw;
+    const isMeld = myTurn && phaseMeld;
     const viewer = activeViewerSeat();
     const myTeam = viewer >= 0 ? Core.teamOf(viewer, state.rules.playerCount) : 0;
-    const stockN = state.stock ? state.stock.length : 0;
+    const stockN = Array.isArray(state.stock) ? state.stock.length : (state.stockCount || 0);
     const opened = state.teamHasMelded[myTeam];
     const selArr = [...selectedUids];
     const hasC = Core.hasAnyCanasta(state, myTeam);
     const handLen = viewer >= 0 ? (state.hands[viewer] || []).length : 0;
+    const mustHoldPass = isMeld && handLen === 1 && !hasC;
 
-    if ($('drawStockBtn')) $('drawStockBtn').disabled = !(isDraw && stockN > 0);
-    if ($('meldBtn')) $('meldBtn').disabled = !(isMeld && selArr.length >= 3);
+    if ($('drawStockBtn')) {
+      $('drawStockBtn').hidden = !(phaseDraw && stockN > 0);
+      $('drawStockBtn').disabled = !(isDraw && stockN > 0);
+    }
+    if ($('endExhaustBtn')) {
+      $('endExhaustBtn').hidden = !(isDraw && stockN === 0);
+      $('endExhaustBtn').classList.toggle('primary', isDraw && stockN === 0);
+    }
+    if ($('meldBtn')) {
+      $('meldBtn').hidden = !phaseMeld;
+      $('meldBtn').disabled = !(isMeld && selArr.length >= 3);
+    }
     if ($('stageOpenBtn')) {
-      $('stageOpenBtn').hidden = !(isMeld && !opened);
+      $('stageOpenBtn').hidden = !(isMeld && !opened && selArr.length >= 3);
       $('stageOpenBtn').disabled = !(isMeld && !opened && selArr.length >= 3);
     }
     if ($('layoffBtn')) {
+      $('layoffBtn').hidden = !(isMeld && opened);
       $('layoffBtn').disabled = !(isMeld && opened && selArr.length >= 1 &&
         state.melds[myTeam].some(m => Core.canLayoffToMeld(m, selArr, state.rules)));
     }
     if ($('discardBtn')) {
-      $('discardBtn').disabled = !(isMeld && selArr.length === 1 && !Core.isRed3(selArr[0]));
+      $('discardBtn').hidden = !phaseMeld;
+      $('discardBtn').disabled = !(isMeld && !mustHoldPass && selArr.length === 1 && !Core.isRed3(selArr[0]));
+      $('discardBtn').classList.toggle('primary', !mustHoldPass);
     }
     if ($('passHoldBtn')) {
-      $('passHoldBtn').hidden = !(isMeld && handLen === 1 && !hasC);
-    }
-    if ($('endExhaustBtn')) {
-      $('endExhaustBtn').hidden = !(isDraw && stockN === 0);
+      $('passHoldBtn').hidden = !mustHoldPass;
+      $('passHoldBtn').classList.toggle('primary', mustHoldPass);
     }
     if ($('hintBtn')) $('hintBtn').disabled = !myTurn;
-    if ($('clearSelBtn')) $('clearSelBtn').disabled = selectedUids.size === 0 && hintedUids.size === 0;
+    if ($('clearSelBtn')) {
+      const hasSel = selectedUids.size > 0 || hintedUids.size > 0;
+      $('clearSelBtn').hidden = !hasSel;
+      $('clearSelBtn').disabled = !hasSel;
+    }
   }
 
   function renderScoreboard() {
@@ -896,9 +941,9 @@
     body.append(wb);
 
     const warnLabels = {
-      red3Risk: activeLang.startsWith('zh') ? '⚠ 手握紅 3 且未破冰，小心倒扣！' : '⚠ Red 3s at risk of negative penalty until opened!',
-      protectNatural: activeLang.startsWith('zh') ? '★ 保護 5–6 張純組，別貼百搭毀掉 +500！' : '★ Protect pure 5–6 card meld (+500 vs +300)!',
-      bigPileThreat: activeLang.startsWith('zh') ? '❄ 棄牌堆大且未凍結，留意黑 3 阻擋！' : '❄ Big unfrozen pile — consider Black 3 freeze!'
+      red3Risk: activeLang.startsWith('zh') ? '手握紅 3 且未破冰，小心倒扣！' : 'Red 3s at risk of negative penalty until opened!',
+      protectNatural: activeLang.startsWith('zh') ? '保護 5–6 張純組，別貼百搭毀掉 +500！' : 'Protect pure 5–6 card meld (+500 vs +300)!',
+      bigPileThreat: activeLang.startsWith('zh') ? '棄牌堆大且未凍結，留意黑 3 阻擋！' : 'Big unfrozen pile — consider Black 3 freeze!'
     };
     for (const w of ev.warnings) {
       body.append(el('div', 'eval-warn', warnLabels[w] || w));
@@ -908,15 +953,15 @@
       drawStock: activeLang.startsWith('zh') ? '摸牌庫' : 'Draw Stock',
       takeDiscard: activeLang.startsWith('zh') ? '撿整疊棄牌堆' : 'Take Discard Pile',
       openMeld: activeLang.startsWith('zh') ? '破冰攤牌' : 'Open Melds',
-      completeNatural: activeLang.startsWith('zh') ? '★ 完成純卡納斯塔 +500' : '★ Complete Pure Canasta +500',
-      completeMixed: activeLang.startsWith('zh') ? '● 完成混卡納斯塔 +300' : '● Complete Mixed Canasta +300',
-      completeWildCanasta: activeLang.startsWith('zh') ? '★ 純百搭卡納斯塔 +1000' : '★ Wild Canasta +1000',
+      completeNatural: activeLang.startsWith('zh') ? '完成純卡納斯塔 +500' : 'Complete Pure Canasta +500',
+      completeMixed: activeLang.startsWith('zh') ? '完成混卡納斯塔 +300' : 'Complete Mixed Canasta +300',
+      completeWildCanasta: activeLang.startsWith('zh') ? '純百搭卡納斯塔 +1000' : 'Wild Canasta +1000',
       layoffNatural: activeLang.startsWith('zh') ? '貼自然牌' : 'Add Natural Card',
       newNaturalSet: activeLang.startsWith('zh') ? '攤新純組' : 'New Natural Set',
       newMixedSet: activeLang.startsWith('zh') ? '攤新混組' : 'New Mixed Set',
-      concealedGoOut: activeLang.startsWith('zh') ? '★ 隱藏關門 +200' : '★ Concealed Go-Out +200',
+      concealedGoOut: activeLang.startsWith('zh') ? '隱藏關門 +200' : 'Concealed Go-Out +200',
       goOut: activeLang.startsWith('zh') ? '關門獲勝 +100' : 'Go Out +100',
-      freezeDiscard: activeLang.startsWith('zh') ? '❄ 凍結棄牌堆' : '❄ Freeze Discard Pile',
+      freezeDiscard: activeLang.startsWith('zh') ? '凍結棄牌堆' : 'Freeze Discard Pile',
       safeDiscard: activeLang.startsWith('zh') ? '安全棄牌' : 'Safe Discard'
     };
 
@@ -925,7 +970,8 @@
       btn.type = 'button';
       const cardTxt = (c.cards && c.cards.length) ? (' · ' + c.cards.map(u => PC.cardLabel(u)).join(' ')) : '';
       btn.append(el('span', '', (candLabels[c.label] || c.label) + cardTxt));
-      btn.append(el('strong', '', 'EV ' + c.ev));
+      const scoreTxt = (c.ev >= 0 ? '+' : '') + c.ev + (activeLang.startsWith('zh') ? ' 分差' : ' pts');
+      btn.append(el('strong', '', scoreTxt));
       btn.onclick = () => {
         hintedUids = new Set(c.cards || []);
         renderHand();
@@ -961,7 +1007,7 @@
     const cryptoEl = $('resultCrypto');
     if (cryptoEl) {
       cryptoEl.hidden = !state.p2pVerified;
-      cryptoEl.textContent = activeLang.startsWith('zh') ? '✓ 本局已通過 108 張 SRA 加密驗牌' : '✓ Verified 108-card SRA cryptographic proof';
+      cryptoEl.textContent = activeLang.startsWith('zh') ? '本局已通過 108 張公平驗牌驗證' : 'Verified 108-card fair-deal proof';
     }
     const box = $('resultScores');
     if (box) {
@@ -1038,10 +1084,14 @@
       state = undoStack.pop();
       selectedUids.clear();
       hintedUids.clear();
+      justDrawnUids.clear();
       pendingOpenGroups = [];
       if ($('roundResult')) $('roundResult').hidden = true;
       renderAll();
-      if (playMode === 'p2p' && transport) broadcastStateSync();
+      if (playMode === 'p2p' && p2pIsHost && transport) {
+        broadcastStateSync();
+        sendPrivateHands(-1, false);
+      }
       showToast(activeLang.startsWith('zh') ? '已悔棋' : 'Undone');
     };
     // Human vs Human consent rule!
@@ -1062,10 +1112,14 @@
     state = redoStack.pop();
     selectedUids.clear();
     hintedUids.clear();
+    justDrawnUids.clear();
     pendingOpenGroups = [];
     if ($('roundResult')) $('roundResult').hidden = state.phase !== 'over';
     renderAll();
-    if (playMode === 'p2p' && transport) broadcastStateSync();
+    if (playMode === 'p2p' && p2pIsHost && transport) {
+      broadcastStateSync();
+      sendPrivateHands(-1, false);
+    }
     showToast(activeLang.startsWith('zh') ? '已前進' : 'Stepped forward');
   }
 
@@ -1078,9 +1132,9 @@
     }
     evalOn = !evalOn;
     renderAll();
-    // Auto-switch tab to Eval if panel is hidden on mobile or desktop side tabs
-    if (evalOn) {
-      switchSideTab(window.innerWidth <= 959 ? 'eval' : 'eval');
+    // Desktop: auto-switch right side pane to Eval; Mobile: stay on Table and show #mobileEvalBar!
+    if (evalOn && window.innerWidth > 959) {
+      switchSideTab('eval');
     }
   }
 
@@ -1285,9 +1339,22 @@
     }
   }
 
-  // P2P Zero-Trust SRA Integration
+  // P2P Host-Arbitrated Sync & Fair-Deal Integration
+  function sendPrivateHands(actingSeat, includeLastDraw) {
+    if (!transport || !p2pIsHost || !state) return;
+    for (const [peerId, seat] of p2pSeatMap.entries()) {
+      const drawn = (includeLastDraw && seat === actingSeat) ? (state.lastDrawCards || []).slice() : [];
+      transport.sendTo(peerId, {
+        type: 'mp_hand_private',
+        hand: (state.hands[seat] || []).slice(),
+        lastDrawCards: drawn
+      });
+    }
+  }
+
   function broadcastStateSync() {
-    if (!transport || !state) return;
+    if (!transport || !p2pIsHost || !state) return;
+    const stockN = Array.isArray(state.stock) ? state.stock.length : (state.stockCount || 0);
     transport.broadcast({
       type: 'state_sync',
       state: {
@@ -1296,7 +1363,8 @@
         dealer: state.dealer,
         turn: state.turn,
         phase: state.phase,
-        stockCount: state.stock.length,
+        stockCount: stockN,
+        seatTypes: seatTypes.slice(0, state.rules.playerCount),
         discardPile: state.discardPile.slice(),
         pileFrozenByWild: state.pileFrozenByWild,
         handCounts: state.hands.map(h => h.length),
@@ -1318,10 +1386,26 @@
     });
   }
 
+  function mapRemoteSeatTypes(hostSeatTypes, n) {
+    if (!Array.isArray(hostSeatTypes)) return;
+    seatTypes = Array.from({ length: n }, (_, i) => {
+      if (!isSpectator && i === mySeat) return 'human';
+      return hostSeatTypes[i] === 'ai' ? 'ai' : 'remote';
+    });
+  }
+
   function applyRemoteStateSync(raw) {
     if (!raw || !state) return;
+    const n = raw.rules ? raw.rules.playerCount : state.rules.playerCount;
+    if (raw.rules) state.rules = Core.normalizeRules(raw.rules);
+    state.round = Number(raw.round) || state.round;
+    state.dealer = Number.isInteger(raw.dealer) ? raw.dealer : state.dealer;
     state.turn = raw.turn;
     state.phase = raw.phase;
+    // Guest never keeps a fake local stock array; rely solely on host's stockCount
+    state.stock = null;
+    state.stockCount = Math.max(0, Number(raw.stockCount) || 0);
+    if (Array.isArray(raw.seatTypes)) mapRemoteSeatTypes(raw.seatTypes, n);
     state.discardPile = Array.isArray(raw.discardPile) ? raw.discardPile.slice() : [];
     state.pileFrozenByWild = Boolean(raw.pileFrozenByWild);
     state.red3s = [
@@ -1333,12 +1417,29 @@
       Array.isArray(raw.melds?.[1]) ? raw.melds[1].slice() : []
     ];
     state.teamHasMelded = Array.isArray(raw.teamHasMelded) ? raw.teamHasMelded.slice(0, 2) : [false, false];
+    if (Array.isArray(raw.teamHadMeldBeforeTurn)) state.teamHadMeldBeforeTurn = raw.teamHadMeldBeforeTurn.slice(0, 2);
+    if (Array.isArray(raw.initialMatchScores)) state.initialMatchScores = raw.initialMatchScores.slice(0, 2);
     state.matchScores = Array.isArray(raw.matchScores) ? raw.matchScores.slice(0, 2) : [0, 0];
     state.knownOppPicks = Array.isArray(raw.knownOppPicks) ? raw.knownOppPicks : state.knownOppPicks;
     state.log = Array.isArray(raw.log) ? raw.log : [];
+    state.goingOutSeat = raw.goingOutSeat;
+    state.goingOutTeam = raw.goingOutTeam;
+    state.goingOutConcealed = Boolean(raw.goingOutConcealed);
+    state.endReason = raw.endReason || null;
     state.roundResult = raw.roundResult || null;
     state.p2pVerified = Boolean(raw.p2pVerified);
     state.handCounts = Array.isArray(raw.handCounts) ? raw.handCounts.slice() : state.hands.map(h => h.length);
+
+    // Clear other seats' local fake hands on guest
+    for (let i = 0; i < n; i++) {
+      if (isSpectator || i !== mySeat) state.hands[i] = [];
+    }
+    const vHand = new Set(!isSpectator && state.hands[mySeat] ? state.hands[mySeat] : []);
+    for (const u of [...selectedUids]) if (!vHand.has(u)) selectedUids.delete(u);
+    for (const u of [...hintedUids]) if (!vHand.has(u)) hintedUids.delete(u);
+    for (const u of [...justDrawnUids]) if (!vHand.has(u)) justDrawnUids.delete(u);
+    if (state.turn !== mySeat || state.phase !== 'meld') pendingOpenGroups = [];
+
     if (state.phase === 'over') handleRoundEnded();
     else renderAll();
   }
@@ -1385,7 +1486,20 @@
         if (seat >= 1) {
           seatTypes[seat] = 'remote';
           p2pSeatMap.set(peerId, seat);
-          transport.sendTo(peerId, { type: 'seat_assign', seat, rules: state ? state.rules : prefs.rules });
+          const n = state ? state.rules.playerCount : prefs.rules.playerCount;
+          transport.sendTo(peerId, {
+            type: 'seat_assign',
+            seat,
+            rules: state ? state.rules : prefs.rules,
+            seatTypes: seatTypes.slice(0, n)
+          });
+          if (state) {
+            transport.sendTo(peerId, {
+              type: 'mp_hand_private',
+              hand: (state.hands[seat] || []).slice(),
+              lastDrawCards: []
+            });
+          }
           broadcastStateSync();
           showToast('P2P joined seat ' + (seat + 1));
         }
@@ -1412,16 +1526,32 @@
       onMessage: (msg, fromPeer) => {
         if (msg.type === 'seat_assign') {
           mySeat = msg.seat;
-          if (!state) startNewRound({ rules: msg.rules });
+          if (!state || state.rules.playerCount !== (msg.rules?.playerCount || state.rules.playerCount)) {
+            startNewRound({ rules: msg.rules });
+          }
+          if (state) {
+            state.stock = null;
+            state.stockCount = 0;
+            for (let i = 0; i < state.hands.length; i++) state.hands[i] = [];
+          }
+          if (Array.isArray(msg.seatTypes)) mapRemoteSeatTypes(msg.seatTypes, state.rules.playerCount);
           renderAll();
         } else if (msg.type === 'mp_hand_private' && Array.isArray(msg.hand)) {
           if (state && !isSpectator) {
             state.hands[mySeat] = Core.sortCardsByRank(msg.hand.slice());
+            if (Array.isArray(msg.lastDrawCards) && msg.lastDrawCards.length > 0) {
+              const cur = new Set(state.hands[mySeat]);
+              justDrawnUids = new Set(msg.lastDrawCards.filter(u => cur.has(u)));
+            }
+            const curHand = new Set(state.hands[mySeat]);
+            for (const u of [...selectedUids]) if (!curHand.has(u)) selectedUids.delete(u);
             renderAll();
           }
         } else if (msg.type === 'state_sync' && msg.state) {
           if (!state) startNewRound({ rules: msg.state.rules });
           applyRemoteStateSync(msg.state);
+        } else if (msg.type === 'action_error' && !p2pIsHost) {
+          showToast(explainError(msg.reason || 'invalid'));
         } else if (msg.type === 'mp_proof' && msg.proof) {
           p2pDeckProof = msg.proof;
           const v = MP.verifyProofBundle(msg.proof);
@@ -1429,11 +1559,17 @@
           renderAll();
         } else if (msg.type === 'mp_key_handover' && p2pIsHost && msg.seat !== undefined) {
           seatTypes[msg.seat] = 'ai';
+          broadcastStateSync();
           scheduleAiIfNeeded();
           showToast(activeLang.startsWith('zh') ? '已接收金鑰並由 AI 接手' : 'Keys handed over — AI continuing');
         } else if (msg.type === 'action' && p2pIsHost && msg.move) {
           const seat = p2pSeatMap.get(fromPeer);
-          if (seat === msg.move.seat) commitMoveAndSync(msg.move, false);
+          if (seat === msg.move.seat) {
+            const res = commitMoveAndSync(msg.move, false);
+            if (res && !res.ok) {
+              transport.sendTo(fromPeer, { type: 'action_error', reason: res.reason });
+            }
+          }
         }
       }
     });
@@ -1468,9 +1604,7 @@
     }
     startNewRound({ loadedState: g });
     broadcastStateSync();
-    for (const [peerId, seat] of p2pSeatMap.entries()) {
-      transport.sendTo(peerId, { type: 'mp_hand_private', hand: state.hands[seat] });
-    }
+    sendPrivateHands(-1, false);
   }
 
   // Event Binding
@@ -1520,6 +1654,7 @@
     for (const id of ['undoBtn', 'mUndoBtn']) $(id).onclick = handleUndo;
     for (const id of ['redoBtn', 'mRedoBtn']) $(id).onclick = handleRedo;
     for (const id of ['evalToggleBtn', 'mEvalBtn']) $(id).onclick = toggleEval;
+    if ($('mobileEvalBar')) $('mobileEvalBar').onclick = () => switchSideTab('eval');
     for (const id of ['newRoundBtn', 'mNewBtn']) $(id).onclick = () => startNewRound({ rules: prefs.rules });
     for (const id of ['modeBtn', 'mModeBtn']) $(id).onclick = openModeDialog;
 
@@ -1613,16 +1748,16 @@
       startNewRound({ rules: prefs.rules });
     };
 
-    // Appearance sync (Mode & Help)
-    for (const id of ['feltSelect', 'helpFeltSelect']) {
-      $(id).onchange = e => {
+    // Appearance settings (unified in Help dialog)
+    if ($('feltSelect')) {
+      $('feltSelect').onchange = e => {
         prefs.felt = e.target.value;
         safeWriteJSON(PREFS_KEY, prefs);
         applyLanguage();
       };
     }
-    for (const id of ['fourColorToggle', 'helpFourColor']) {
-      $(id).onchange = e => {
+    if ($('fourColorToggle')) {
+      $('fourColorToggle').onchange = e => {
         prefs.fourColor = e.target.checked;
         safeWriteJSON(PREFS_KEY, prefs);
         applyLanguage();
@@ -1682,8 +1817,40 @@
 
     // Keyboard Shortcuts
     document.addEventListener('keydown', e => {
-      if (e.key === '?' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (e.key === '?') {
         $('helpDialog').showModal();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') {
+        if (selectedUids.size > 0 || hintedUids.size > 0 || justDrawnUids.size > 0) {
+          selectedUids.clear();
+          hintedUids.clear();
+          justDrawnUids.clear();
+          renderAll();
+        }
+        return;
+      }
+      if ((e.key === ' ' || e.key.toLowerCase() === 'd') && isHumanTurn() && state && state.phase === 'draw') {
+        e.preventDefault();
+        handleDrawStock();
+        return;
+      }
+      if (e.key === 'Enter' && isHumanTurn() && state && state.phase === 'meld') {
+        if (selectedUids.size === 1) {
+          e.preventDefault();
+          handleDiscard();
+        } else if (selectedUids.size >= 3) {
+          e.preventDefault();
+          handleMeld();
+        }
       }
     });
 
@@ -1717,10 +1884,23 @@
       if (pz) { startNewRound({ puzzle: pz }); return; }
     }
     if (roomParam && P2P) {
-      $('joinRoomInput').value = P2P.normalizeRoomCode(roomParam);
-      openModeDialog();
-      playMode = 'p2p';
-      $('p2pLobbyBox').hidden = false;
+      const code = P2P.normalizeRoomCode(roomParam);
+      startNewRound({ rules: prefs.rules });
+      if (code) {
+        playMode = 'p2p';
+        openModeDialog();
+        $('joinRoomInput').value = code;
+        $('joinRoomBtn').classList.add('primary');
+        const box = $('p2pRoomInfo');
+        if (box) {
+          box.hidden = false;
+          box.textContent = activeLang.startsWith('zh')
+            ? ('房號 ' + code + ' 已就緒，點「加入」即可立即入房對戰')
+            : ('Room ' + code + ' ready — click Join to enter immediately');
+        }
+        $('joinRoomBtn').focus();
+      }
+      return;
     }
     startNewRound({ rules: prefs.rules });
   }

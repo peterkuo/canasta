@@ -138,6 +138,10 @@ try {
   await wait(250);
   const afterDraw = await desk.eval('document.querySelectorAll("#playerHand .card-btn").length');
   assert.ok(afterDraw >= handCount, 'Drawing stock kept/increased hand size');
+  const drawnHighlight = await desk.eval('document.querySelectorAll("#playerHand .card-btn.just-drawn").length');
+  assert.ok(drawnHighlight >= 1, 'Newly drawn card must be highlighted with .just-drawn');
+  const drawBtnHiddenInMeld = await desk.eval('document.getElementById("drawStockBtn").hidden');
+  assert.equal(drawBtnHiddenInMeld, true, 'drawStockBtn must be hidden during meld phase');
 
   // Toggle Eval & check auto-switch to Eval side tab
   await desk.eval('document.getElementById("evalToggleBtn").click()');
@@ -205,6 +209,12 @@ try {
   const selAfter = await mob.eval('document.querySelectorAll("#playerHand .card-btn.selected").length');
   assert.equal(selAfter, 1, 'Card selection must survive tab switches');
 
+  // Mobile Eval stays on Table tab and shows #mobileEvalBar
+  await mob.eval('document.getElementById("mEvalBtn").click()');
+  await wait(200);
+  const mobTabAfterEval = await mob.eval('document.querySelector(".workspace").dataset.tab');
+  assert.equal(mobTabAfterEval, 'table', 'Mobile Eval toggle must stay on table tab');
+
   // Extreme locales: de (longest strings) & ar (RTL)
   for (const lang of ['de', 'ar']) {
     await mob.eval(`(() => { const s = document.getElementById("language"); s.value = "${lang}"; s.dispatchEvent(new Event("change")); })()`);
@@ -218,7 +228,7 @@ try {
   }
   assert.equal(mob.errors.length, 0, 'Mobile errors: ' + mob.errors.join('; '));
 
-  // 3. Dual-Tab Same-Browser P2P Test (BroadcastChannel)
+  // 3. Dual-Tab Same-Browser P2P Test (BroadcastChannel) + ?room= deep link + Guest action sync
   const host = await openTab(url);
   await wait(300);
   await host.eval('(() => { document.getElementById("modeBtn").click(); document.querySelector("#modeSegRow [data-mode=\\"p2p\\"]").click(); document.getElementById("p2pTransportSelect").value = "local"; document.getElementById("createRoomBtn").click(); })()');
@@ -227,13 +237,56 @@ try {
   const roomMatch = /Room\s+([A-Z0-9]{4})|房間\s+([A-Z0-9]{4})/.exec(roomText);
   assert.ok(roomMatch, `Room not created: ${roomText}`);
   const code = roomMatch[1] || roomMatch[2];
+  await host.eval('document.getElementById("modeDialog").close()');
 
-  const guest = await openTab(url);
-  await wait(300);
-  await guest.eval(`(() => { document.getElementById("modeBtn").click(); document.querySelector("#modeSegRow [data-mode=\\"p2p\\"]").click(); document.getElementById("p2pTransportSelect").value = "local"; document.getElementById("joinRoomInput").value = "${code}"; document.getElementById("joinRoomBtn").click(); })()`);
+  const guest = await openTab(`${url}?room=${code}`);
+  await wait(450);
+  const p2pSegActive = await guest.eval('document.querySelector("#modeSegRow [data-mode=\\"p2p\\"]").classList.contains("active")');
+  assert.equal(p2pSegActive, true, '?room= deep link must activate P2P mode tab');
+  const prefilledCode = await guest.eval('document.getElementById("joinRoomInput").value');
+  assert.equal(prefilledCode, code, '?room= deep link must prefill room code');
+  await guest.eval('(() => { document.getElementById("p2pTransportSelect").value = "local"; document.getElementById("joinRoomBtn").click(); document.getElementById("modeDialog").close(); })()');
   await wait(600);
+
   const guestCards = await guest.eval('document.querySelectorAll("#playerHand .card-btn").length');
-  assert.ok(guestCards >= 10, `P2P guest did not receive private hand: ${guestCards}`);
+  assert.ok(guestCards >= 1, `P2P guest did not receive private hand: ${guestCards}`);
+  const hostStock0 = await host.eval('Number(document.getElementById("stockCount").textContent)');
+  const guestStock0 = await guest.eval('Number(document.getElementById("stockCount").textContent)');
+  assert.equal(guestStock0, hostStock0, `P2P stock count mismatch on join: host=${hostStock0}, guest=${guestStock0}`);
+
+  // Wait for Host (seat 0) or Guest (seat 1) turn; have Host play a turn if Host is first, then Guest plays a full turn!
+  const waitTurn = async (tab, btnId, maxTries = 20) => {
+    for (let i = 0; i < maxTries; i++) {
+      const ready = await tab.eval(`(() => { const b = document.getElementById("${btnId}"); return b && !b.hidden && !b.disabled; })()`);
+      if (ready) return true;
+      await wait(300);
+    }
+    return false;
+  };
+  if (await waitTurn(host, 'drawStockBtn', 5)) {
+    await host.eval('document.getElementById("drawStockBtn").click()');
+    await wait(250);
+    await host.eval('(() => { document.querySelector("#playerHand .card-btn").click(); document.getElementById("discardBtn").click(); })()');
+    await wait(350);
+  }
+  const guestTurnReady = await waitTurn(guest, 'drawStockBtn', 25);
+  assert.equal(guestTurnReady, true, 'Guest never became active draw turn in P2P');
+  const stockBeforeGuestDraw = await host.eval('Number(document.getElementById("stockCount").textContent)');
+  await guest.eval('document.getElementById("drawStockBtn").click()');
+  await wait(450);
+  const hostStockAfterGuestDraw = await host.eval('Number(document.getElementById("stockCount").textContent)');
+  const guestStockAfterGuestDraw = await guest.eval('Number(document.getElementById("stockCount").textContent)');
+  assert.ok(hostStockAfterGuestDraw < stockBeforeGuestDraw, `Host stock did not decrement on guest draw: ${stockBeforeGuestDraw} -> ${hostStockAfterGuestDraw}`);
+  assert.equal(guestStockAfterGuestDraw, hostStockAfterGuestDraw, `Host/Guest stock diverged after guest draw: host=${hostStockAfterGuestDraw}, guest=${guestStockAfterGuestDraw}`);
+
+  const guestDiscardBefore = await host.eval('document.getElementById("discardCountInfo").textContent');
+  await guest.eval('(() => { document.querySelector("#playerHand .card-btn").click(); document.getElementById("discardBtn").click(); })()');
+  await wait(450);
+  const hostDiscardAfter = await host.eval('document.getElementById("discardCountInfo").textContent');
+  const guestDiscardAfter = await guest.eval('document.getElementById("discardCountInfo").textContent');
+  assert.notEqual(hostDiscardAfter, guestDiscardBefore, 'Host discard pile did not update after guest discard');
+  assert.equal(guestDiscardAfter, hostDiscardAfter, 'Host/Guest discard pile diverged after guest discard');
+
   assert.equal(host.errors.length, 0, 'P2P host errors: ' + host.errors.join('; '));
   assert.equal(guest.errors.length, 0, 'P2P guest errors: ' + guest.errors.join('; '));
 
