@@ -105,3 +105,6 @@ node tools/test-e2e-edge.mjs
   - `node --test tools/verify.mjs`：16/16 PASS
   - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs C:\projects\webApp\canasta`：`PASS stability-lint canasta: 0 error(s), 0 warn(s)`
   - `node tools/test-e2e-edge.mjs`：`PASS e2e-edge: desk=0px, mob=0px (de/ar RTL=0px), 4-tab=OK, QR=180x180, P2P=TTNA, offline=OK, 0 errors`
+
+## Wave 2 撲克家族對齊紀錄（2026-12-27，`v004`）
+- **對齊項目**：`R163` 綠絨桌校準護眼配色（6 色票＋自訂調色盤＋深色記牌條／評估／紅三百搭字色 token 化、持久化、18 語系）、`☰ 模式`「連線大廳」標題與去工程腔文案、`#helpDialog` 移至首個 `<dialog>`（R168）、桌機可拖拉側欄 `#paneResizer` 與 `@container sidepane` 元件同步放大、`R105`/`R154`（`[hidden]` 限 `@media screen`、`#appToast` 預設 `display:none` 錨定頂部安全區）與 `t()` 安全 fallback（R095）。

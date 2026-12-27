@@ -110,6 +110,7 @@ async function openTab(targetUrl) {
   await c.ready;
   await c.send('Runtime.enable');
   await c.send('Page.enable');
+  try { await c.send('Browser.setDownloadBehavior', { behavior: 'deny' }); } catch {}
   openClients.push(c);
   await wait(350);
   return c;
@@ -394,6 +395,35 @@ try {
 
   assert.equal(host.errors.length, 0, 'P2P host errors: ' + host.errors.join('; '));
   assert.equal(guest.errors.length, 0, 'P2P guest errors: ' + guest.errors.join('; '));
+
+  // 3b. R163 swatches + dark tokens + Online Lobby + resizer + R168/R154
+  const r163 = await desk.eval(`(() => {
+    const sw = document.querySelector('#helpShellSwatches .shell-swatch[data-swatch="pineDark"]');
+    if (!sw) return { ok: false, reason: 'missing swatch' };
+    sw.click();
+    const tone = document.documentElement.dataset.themeTone;
+    const shell = document.documentElement.dataset.shell;
+    const pipBg = getComputedStyle(document.querySelector('#deckMatrix .tm-pip')).backgroundColor;
+    document.querySelector('#helpShellSwatches .shell-swatch[data-swatch="warm"]').click();
+    const resizer = document.getElementById('paneResizer');
+    resizer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    const resizedW = Math.round(document.getElementById('paneSide').getBoundingClientRect().width);
+    resizer.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    return {
+      ok: true, tone, shell, pipBg, resizedW,
+      lobbyTitle: document.querySelector('#p2pLobbyBox .p2p-lobby-title')?.textContent || '',
+      firstDialog: document.querySelector('dialog')?.id || '',
+      toastDisplay: getComputedStyle(document.getElementById('appToast')).display
+    };
+  })()`);
+  assert.equal(r163.ok, true, r163.reason);
+  assert.equal(r163.tone, 'dark');
+  assert.equal(r163.shell, 'pineDark');
+  assert.notEqual(r163.pipBg, 'rgb(222, 216, 200)');
+  assert.ok(r163.resizedW >= 344, 'Sidebar resizer must widen panel, got ' + r163.resizedW);
+  assert.ok(r163.lobbyTitle.length > 0, 'Online Lobby title must exist');
+  assert.equal(r163.firstDialog, 'helpDialog', 'First <dialog> must be #helpDialog');
+  assert.equal(r163.toastDisplay, 'none', '#appToast must default to display:none');
 
   // 4. file:// offline.html standalone execution check
   const offlineUrl = pathToFileURL(join(rootDir, 'offline.html')).href;
