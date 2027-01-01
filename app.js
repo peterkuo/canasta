@@ -662,15 +662,41 @@
     return res;
   }
 
+  let aiPendingRun = null;
+  const AI_SPEED_MS = { slow: 1400, normal: 900, fast: 450 };
+  function currentAiDelay() { return AI_SPEED_MS[prefs.aiSpeed] || AI_SPEED_MS.normal; }
+  function setAiWaitingFlag(waiting) {
+    const felt = document.querySelector('.table-felt');
+    if (!felt) return;
+    if (waiting) felt.dataset.aiWaiting = '1';
+    else delete felt.dataset.aiWaiting;
+  }
+  function flushPendingPacing() {
+    if (aiTimer && aiPendingRun) {
+      const fn = aiPendingRun;
+      clearAiTimer();
+      aiPendingRun = null;
+      setAiWaitingFlag(false);
+      fn();
+      return true;
+    }
+    return false;
+  }
+
   function scheduleAiIfNeeded() {
     clearAiTimer();
+    aiPendingRun = null;
+    setAiWaitingFlag(false);
     if (!state || state.phase === 'over' || isSpectator) return;
     if (playMode === 'p2p' && !p2pIsHost) return;
     const seat = state.turn;
     if (seatTypes[seat] !== 'ai') return;
     const epoch = state.controllerEpoch || 0;
     const lv = seatLevels[seat] || prefs.aiLevel;
-    aiTimer = setTimeout(() => {
+    const runMove = () => {
+      aiTimer = null;
+      aiPendingRun = null;
+      setAiWaitingFlag(false);
       if (!state || state.phase === 'over' || state.turn !== seat || seatTypes[seat] !== 'ai' || (state.controllerEpoch || 0) !== epoch) return;
       const vis = Core.visibleState(state, seat);
       const mv = AI.chooseMove(vis, seat, lv);
@@ -678,7 +704,10 @@
         mv.seat = seat;
         commitMoveAndSync(mv, false);
       }
-    }, 280);
+    };
+    aiPendingRun = runMove;
+    setAiWaitingFlag(true);
+    aiTimer = setTimeout(runMove, currentAiDelay());
   }
 
   // Build visibleCard ordering
@@ -1315,6 +1344,7 @@
   function handleUndo() {
     if (!undoStack.length || isSpectator) { showToast(activeLang.startsWith('zh') ? '無可悔棋步驟' : 'Nothing to undo'); return; }
     const doUndo = () => {
+      if (playMode === 'solo') clearAiTimer();
       const prevSeq = state.seq || 0;
       const prevEpoch = state.controllerEpoch || 0;
       redoStack.push(Core.cloneState(state));
@@ -1359,6 +1389,8 @@
     pendingOpenGroups = [];
     if ($('roundResult')) $('roundResult').hidden = state.phase !== 'over';
     renderAll();
+    // Resume only at the live end of solo history. Earlier positions stay paused.
+    if (playMode === 'solo' && !redoStack.length) scheduleAiIfNeeded();
     if (playMode === 'p2p' && p2pIsHost && transport) {
       broadcastStateSync();
       sendPrivateHands(-1, false);
@@ -1575,7 +1607,7 @@
 
   async function copyText(str) {
     try {
-      await navigator.clipboard.writeText(str);
+      await copyWithFallback(str);
       showToast(activeLang.startsWith('zh') ? '已複製' : 'Copied');
     } catch {
       showToast(activeLang.startsWith('zh') ? '請手動選取複製' : 'Please copy manually');
@@ -2087,6 +2119,20 @@
         applyShellTheme();
       };
     }
+    if ($('helpAiSpeedSelect')) {
+      $('helpAiSpeedSelect').value = prefs.aiSpeed || 'normal';
+      $('helpAiSpeedSelect').onchange = e => {
+        prefs.aiSpeed = e.target.value;
+        safeWriteJSON(PREFS_KEY, prefs);
+      };
+    }
+    const feltArea = document.querySelector('.table-felt');
+    if (feltArea) {
+      feltArea.addEventListener('click', e => {
+        if (e.target.closest('button, a, select, input, .player-hand, .round-result')) return;
+        flushPendingPacing();
+      });
+    }
     initPaneResizer();
 
     // P2P Lobby buttons
@@ -2238,3 +2284,26 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();
 })();
+
+async function copyWithFallback(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    // Clipboard access can be unavailable even on a secure origin.
+  }
+  const active = document.activeElement;
+  const field = document.createElement('textarea');
+  field.readOnly = true;
+  field.value = text;
+  field.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0;font-size:16px';
+  (active?.closest('dialog[open]') || document.body).append(field);
+  try {
+    field.focus({ preventScroll: true });
+    field.select();
+    if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+  } finally {
+    field.remove();
+    active?.focus({ preventScroll: true });
+  }
+}

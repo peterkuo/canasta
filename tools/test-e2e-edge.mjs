@@ -179,7 +179,8 @@ try {
   for (let i = 0; i < 12; i++) {
     const canDraw = await desk.eval('!document.getElementById("drawStockBtn").disabled');
     if (canDraw) break;
-    await wait(350);
+    await desk.eval('document.querySelector(".table-felt")?.click()');
+    await wait(250);
   }
   await desk.eval('document.getElementById("drawStockBtn").click()');
   await wait(250);
@@ -360,6 +361,7 @@ try {
     }
     return false;
   };
+  await host.eval('(() => { const sp = document.getElementById("helpAiSpeedSelect"); if (sp) { sp.value = "fast"; sp.dispatchEvent(new Event("change")); } })()');
   // Wait until either Host (seat 0) or Guest (seat 1) has drawStockBtn active; if Host is up, play Host turn first.
   for (let i = 0; i < 25; i++) {
     const hReady = await host.eval('(() => { const b = document.getElementById("drawStockBtn"); return b && !b.hidden && !b.disabled; })()');
@@ -372,9 +374,16 @@ try {
     }
     const gReady = await guest.eval('(() => { const b = document.getElementById("drawStockBtn"); return b && !b.hidden && !b.disabled; })()');
     if (gReady) break;
-    await wait(300);
+    await host.eval('document.querySelector(".table-felt")?.click()');
+    await wait(250);
   }
-  const guestTurnReady = await waitTurn(guest, 'drawStockBtn', 25);
+  let guestTurnReady = false;
+  for (let i = 0; i < 30; i++) {
+    guestTurnReady = await guest.eval('(() => { const b = document.getElementById("drawStockBtn"); return !!(b && !b.hidden && !b.disabled); })()');
+    if (guestTurnReady) break;
+    await host.eval('document.querySelector(".table-felt")?.click()');
+    await wait(250);
+  }
   assert.equal(guestTurnReady, true, 'Guest never became active draw turn in P2P');
   const stockBeforeGuestDraw = await host.eval('Number(document.getElementById("stockCount").textContent)');
   await guest.eval('document.getElementById("drawStockBtn").click()');
